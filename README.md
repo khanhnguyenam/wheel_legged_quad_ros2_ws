@@ -1,5 +1,6 @@
 # Wheel-Legged Quadruped ROS 2 Workspace
 
+This repo is developed based on [legged_control of ETH Zurich](https://github.com/leggedrobotics/legged_control.git).
 ROS 2 Humble simulation and control workspace for the Unitree B2W and several
 quadruped models. The B2W controller combines Pinocchio, online wheel and base
 trajectory optimization, and a hierarchical whole-body controller. It uses
