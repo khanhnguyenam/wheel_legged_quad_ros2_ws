@@ -1,0 +1,10 @@
+# ROS 2 build products
+**/build/
+**/install/
+**/log/
+**/install_b2w_fortress
+
+# Editor and Python caches
+.vscode/
+**/__pycache__/
+*.py[cod]

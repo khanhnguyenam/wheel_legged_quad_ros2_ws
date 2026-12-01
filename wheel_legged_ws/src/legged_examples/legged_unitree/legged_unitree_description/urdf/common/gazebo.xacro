@@ -1,0 +1,19 @@
+<?xml version="1.0"?>
+<!-- Connects the model to legged_gazebo and publishes exact simulated base odometry. -->
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro">
+  <xacro:macro name="legged_gazebo_plugins">
+    <gazebo>
+      <plugin filename="gz_ros2_control-system" name="gz_ros2_control::GazeboSimROS2ControlPlugin">
+        <parameters>$(find legged_controllers)/config/controllers.yaml</parameters>
+      </plugin>
+      <plugin filename="ignition-gazebo-odometry-publisher-system"
+              name="ignition::gazebo::systems::OdometryPublisher">
+        <dimensions>3</dimensions>
+        <odom_frame>world</odom_frame>
+        <robot_base_frame>base</robot_base_frame>
+        <odom_topic>/ground_truth/state</odom_topic>
+        <odom_publish_frequency>500</odom_publish_frequency>
+      </plugin>
+    </gazebo>
+  </xacro:macro>
+</robot>

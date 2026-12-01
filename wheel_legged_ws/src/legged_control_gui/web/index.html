@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta
+    name="viewport"
+    content="width=device-width, initial-scale=1, maximum-scale=1,
+             user-scalable=no">
+  <meta name="theme-color" content="#f4f7fb">
+
+  <title>Legged Robot Control</title>
+
+  <link rel="manifest" href="/static/manifest.json">
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+
+<body>
+  <main class="app">
+    <header class="top-bar">
+      <div>
+        <h1>Legged Robot Control</h1>
+        <p id="robot-name">Robot: waiting...</p>
+      </div>
+
+      <div class="connection">
+        <span id="connection-dot" class="dot disconnected"></span>
+        <span id="connection-text">Disconnected</span>
+      </div>
+    </header>
+
+    <section class="status-card">
+      <div>
+        <span class="label">Bridge</span>
+        <strong id="bridge-status">Waiting</strong>
+      </div>
+
+      <div>
+        <span class="label">Requested gait</span>
+        <strong id="requested-gait">stance</strong>
+      </div>
+
+      <div>
+        <span class="label">Control</span>
+        <strong id="control-status">STOPPED</strong>
+      </div>
+    </section>
+
+    <section class="control-grid">
+      <article class="panel">
+        <h2>Gait</h2>
+        <div id="gait-buttons" class="gait-grid">
+          <p>Waiting for gait configuration...</p>
+        </div>
+      </article>
+
+      <article class="panel motion-panel">
+        <h2>Linear velocity</h2>
+        <label for="speed-scale">Command scale <strong id="speed-scale-value">25%</strong></label>
+        <input id="speed-scale" type="range" min="5" max="100" step="1" value="25">
+
+        <div id="joystick" class="joystick" aria-label="Velocity joystick">
+          <div class="axis horizontal"></div>
+          <div class="axis vertical"></div>
+          <div id="joystick-handle" class="joystick-handle"></div>
+        </div>
+
+        <p class="hint">
+          Forward/back: linear X · Left/right: linear Y
+        </p>
+
+        <div class="velocity-values">
+          <div>
+            <span>Linear X</span>
+            <strong id="linear-x">0.000 m/s</strong>
+          </div>
+          <div>
+            <span>Linear Y</span>
+            <strong id="linear-y">0.000 m/s</strong>
+          </div>
+        </div>
+      </article>
+
+      <article class="panel yaw-panel">
+        <h2>Angular velocity</h2>
+
+        <label for="yaw-slider">Yaw</label>
+        <input
+          id="yaw-slider"
+          type="range"
+          min="-1000"
+          max="1000"
+          value="0"
+          step="1">
+
+        <div class="yaw-labels">
+          <span>Turn left</span>
+          <strong id="angular-z">0.000 rad/s</strong>
+          <span>Turn right</span>
+        </div>
+
+        <button id="zero-yaw" class="secondary-button">
+          Center yaw
+        </button>
+      </article>
+    </section>
+
+    <section class="action-bar">
+      <button id="enable-button" class="enable-button">
+        ENABLE CONTROL
+      </button>
+
+      <button id="stop-button" class="stop-button">
+        STOP
+      </button>
+    </section>
+
+    <p id="message-line" class="message-line">Ready</p>
+
+    <footer>
+      Keyboard: W/S forward/back · A/D left/right ·
+      Q/E yaw · Enter enable · Space stop
+    </footer>
+  </main>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,49 @@
+<?xml version="1.0"?>
+<?xml-model href="http://download.ros.org/schema/package_format3.xsd" schematypens="http://www.w3.org/2001/XMLSchema"?>
+<package format="3">
+  <name>legged_controllers</name>
+  <version>0.1.0</version>
+  <description>Standalone OCS2 MPC and ROS 2 control components for legged robots.</description>
+  <maintainer email="being2@todo.todo">being2</maintainer>
+  <license>BSD-3-Clause</license>
+
+  <buildtool_depend>ament_cmake</buildtool_depend>
+
+  <depend>ament_index_cpp</depend>
+  <depend>coal</depend>
+  <depend>angles</depend>
+  <depend>controller_interface</depend>
+  <depend>geometry_msgs</depend>
+  <depend>std_msgs</depend>
+  <depend>hardware_interface</depend>
+  <depend>pluginlib</depend>
+  <depend>rclcpp</depend>
+  <depend>rclcpp_lifecycle</depend>
+  <depend>tf2</depend>
+  <depend>tf2_geometry_msgs</depend>
+  <depend>tf2_ros</depend>
+  <depend>legged_common</depend>
+  <depend>legged_estimation</depend>
+  <depend>legged_interface</depend>
+  <depend>legged_wbc</depend>
+  <depend>ocs2_centroidal_model</depend>
+  <depend>ocs2_legged_robot</depend>
+  <depend>ocs2_legged_robot_ros</depend>
+  <depend>ocs2_mpc</depend>
+  <depend>ocs2_ros2_msgs</depend>
+  <depend>ocs2_ros2_interfaces</depend>
+  <depend>ocs2_robotic_tools</depend>
+  <depend>ocs2_sqp</depend>
+  <depend>ocs2_self_collision_visualization</depend>
+  <exec_depend>controller_manager</exec_depend>
+  <exec_depend>launch</exec_depend>
+  <exec_depend>launch_ros</exec_depend>
+
+  <depend>nav_msgs</depend>
+  <depend>sensor_msgs</depend>
+  <depend>rcl_interfaces</depend>
+  <export>
+    <build_type>ament_cmake</build_type>
+    <controller_interface plugin="${prefix}/legged_controllers_plugins.xml"/>
+  </export>
+</package>

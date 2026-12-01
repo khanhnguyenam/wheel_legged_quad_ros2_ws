@@ -1,0 +1,19 @@
+# A1 model and SE25 contact settings for either estimator variant.
+legged_controller:
+  ros__parameters:
+    robot_type: a1
+    ncdm.minimum_vertical_force: 18.0
+    ncdm.leave_vertical_force: 18.0
+    ncdm.friction_mean: 1.0
+    ncdm.friction_stddev: 0.3
+    ncdm.enter_probability: 0.4
+    ncdm.leave_probability: 0.25
+legged_cheater_controller:
+  ros__parameters:
+    robot_type: a1
+    ncdm.minimum_vertical_force: 18.0
+    ncdm.leave_vertical_force: 18.0
+    ncdm.friction_mean: 1.0
+    ncdm.friction_stddev: 0.3
+    ncdm.enter_probability: 0.4
+    ncdm.leave_probability: 0.25

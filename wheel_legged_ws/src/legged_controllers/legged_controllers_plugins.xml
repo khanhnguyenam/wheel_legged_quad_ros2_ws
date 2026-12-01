@@ -1,0 +1,10 @@
+<library path="legged_controllers">
+  <class name="legged/LeggedController" type="legged::LeggedController"
+         base_class_type="controller_interface::ControllerInterface">
+    <description>OCS2 MPC and WBC controller with contact-aided Kalman state estimation.</description>
+  </class>
+  <class name="legged/LeggedCheaterController" type="legged::LeggedCheaterController"
+         base_class_type="controller_interface::ControllerInterface">
+    <description>OCS2 MPC and WBC controller using simulator ground-truth odometry.</description>
+  </class>
+</library>

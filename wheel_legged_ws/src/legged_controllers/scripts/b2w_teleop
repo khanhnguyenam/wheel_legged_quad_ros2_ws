@@ -1,0 +1,126 @@
+#!/usr/bin/python3
+"""Keyboard control for B2W's ROS 2 velocity interface."""
+
+import math
+import os
+import select
+import sys
+import termios
+import time
+import tty
+
+import rclpy
+from geometry_msgs.msg import Twist
+from rcl_interfaces.msg import ParameterDescriptor
+from rclpy.duration import Duration
+from rclpy.signals import SignalHandlerOptions
+
+
+MOVES = {
+    ord("w"): (1, 0, 0),
+    ord("s"): (-1, 0, 0),
+    ord("a"): (0, 0, 1),
+    ord("d"): (0, 0, -1),
+    ord("q"): (1, 0, 1),
+    ord("e"): (1, 0, -1),
+    ord("z"): (-1, 0, -1),
+    ord("c"): (-1, 0, 1),
+    ord("j"): (0, 1, 0),
+    ord("l"): (0, -1, 0),
+}
+STOP_KEYS = (ord(" "), ord("x"))
+PUBLISH_PERIOD_S = 0.05
+KEY_TIMEOUT_S = 0.65
+
+
+def read_keyboard(fd, node, publisher, speed, side, turn, ramp_seconds):
+    active_key = None
+    expires = next_publish = started_at = 0.0
+    target_forward = 0.0
+    command = Twist()
+    while rclpy.ok():
+        wait = PUBLISH_PERIOD_S
+        if active_key is not None:
+            wait = max(0.0, min(next_publish, expires) - time.monotonic())
+        ready, _, _ = select.select([fd], [], [], wait)
+        if ready:
+            keys = os.read(fd, 32)
+            if not keys or 3 in keys:
+                return
+            for key in keys:
+                if key in STOP_KEYS:
+                    active_key = None
+                    publisher.publish(Twist())
+                elif key in MOVES:
+                    now = time.monotonic()
+                    if key != active_key:
+                        forward, lateral, yaw = MOVES[key]
+                        target_forward = speed * forward
+                        started_at = now
+                        command.linear.y = side * lateral
+                        command.angular.z = turn * yaw
+                        active_key = key
+                        next_publish = now
+                    expires = now + KEY_TIMEOUT_S
+
+        now = time.monotonic()
+        if active_key is not None and now >= expires:
+            active_key = None
+            publisher.publish(Twist())
+        if active_key is not None and now >= next_publish:
+            scale = min(1., max(.15, (now - started_at) / ramp_seconds)) if ramp_seconds else 1.
+            command.linear.x = scale * target_forward
+            publisher.publish(command)
+            next_publish = now + PUBLISH_PERIOD_S
+        rclpy.spin_once(node, timeout_sec=0.0)
+
+
+def main():
+    if not sys.stdin.isatty():
+        print("Run b2w_teleop in an interactive terminal.", file=sys.stderr)
+        return 2
+
+    fd = sys.stdin.fileno()
+    terminal_settings = termios.tcgetattr(fd)
+    rclpy.init(signal_handler_options=SignalHandlerOptions.NO)
+    node = rclpy.create_node("b2w_teleop")
+    try:
+        startup = ParameterDescriptor(read_only=True)
+        speed = node.declare_parameter("speed", 0.5, startup).value
+        side = node.declare_parameter("side", 0.025, startup).value
+        turn = node.declare_parameter("turn", 0.25, startup).value
+        ramp_seconds = node.declare_parameter("ramp_seconds", 0.0, startup).value
+        if not math.isfinite(ramp_seconds) or ramp_seconds < 0.0:
+            node.get_logger().error("ramp_seconds must be finite and nonnegative.")
+            return 2
+        if not all(math.isfinite(value) and value > 0.0 for value in (speed, side, turn)):
+            node.get_logger().error("speed, side and turn must be finite and positive.")
+            return 2
+        publisher = node.create_publisher(Twist, "cmd_vel", 1)
+        print(
+            "\n"
+            "  q   w   e     Forward arcs and forward\n"
+            "  a   x   d     Turn left, stop, turn right\n"
+            "  z   s   c     Reverse arcs and reverse\n"
+            "  j       l     Step sideways left or right\n"
+            "Hold a movement key. Space or x stops. Ctrl+C exits.\n"
+            f"Forward command {speed:g} m/s, side command {side:g} m/s, yaw rate {turn:g} rad/s.",
+            flush=True,
+        )
+        try:
+            tty.setcbreak(fd)
+            read_keyboard(fd, node, publisher, speed, side, turn, ramp_seconds)
+        except KeyboardInterrupt:
+            pass
+        finally:
+            termios.tcsetattr(fd, termios.TCSADRAIN, terminal_settings)
+            publisher.publish(Twist())
+            publisher.wait_for_all_acked(Duration(seconds=0.15))
+    finally:
+        node.destroy_node()
+        rclpy.try_shutdown()
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,0 +1,50 @@
+wheel_legged_core:
+  ros__parameters:
+    enable_contact_estimator: true
+    enable_psm: true
+    psm.rolling_radii_m: [0.11371, 0.11402, 0.11371, 0.11402]
+    psm.spin_signs: [1.0, 1.0, 1.0, 1.0]
+    # Selected with the transient replay sweep. Weight is advisory for the future KF.
+    psm.yaw_residual_scale_rad_s: 0.12
+    psm.wheel_speed_residual_scale_m_s: 0.10
+    psm.compare_fixed_pair: true
+    use_ncdm_for_terrain: true
+    publish_rate_hz: 200.0
+    terrain.hold_s: 0.06
+    # Flat-world profile: reject near-vertical fits while the robot is tumbling.
+    terrain.minimum_up_alignment: 0.996194698
+    joint_state_topic: /b2w/observer_joint_states
+    observer_interval_mean_effort: true
+    use_b2w_tread_forces: true
+    # Tread dimensions from the four transformed collision meshes (FR, FL, RR, RL).
+    tread_axial_offsets_m: [-0.04262, 0.04319, -0.04262, 0.04319]
+    tread_radii_m: [0.11371, 0.11402, 0.11371, 0.11402]
+    # GazeboRosP3D publishes WorldLinearVel when frame_name is world.
+    odometry_linear_velocity_in_body: false
+    # Selected from the flat-world gain and load-threshold sweep.
+    ncdm_minimum_vertical_force_n: 35.0
+    ncdm_leave_vertical_force_n: 35.0
+    ncdm_friction_mean: 1.0
+    ncdm_friction_standard_deviation: 0.25
+    ncdm_enter_stance_probability: 0.45
+    ncdm_leave_stance_probability: 0.35
+    observer_gain_per_s: 75.0
+    # A mean effort packet covers one 10 ms interval. Reject missing intervals.
+    observer_maximum_gap_s: 0.015
+    joint_names:
+      - FR_hip_joint
+      - FR_thigh_joint
+      - FR_calf_joint
+      - FR_foot_joint
+      - FL_hip_joint
+      - FL_thigh_joint
+      - FL_calf_joint
+      - FL_foot_joint
+      - RR_hip_joint
+      - RR_thigh_joint
+      - RR_calf_joint
+      - RR_foot_joint
+      - RL_hip_joint
+      - RL_thigh_joint
+      - RL_calf_joint
+      - RL_foot_joint

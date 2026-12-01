@@ -1,0 +1,7 @@
+# Selects the Aliengo model resources for either estimator variant.
+legged_controller:
+  ros__parameters:
+    robot_type: aliengo
+legged_cheater_controller:
+  ros__parameters:
+    robot_type: aliengo

@@ -1,0 +1,87 @@
+<?xml version="1.0"?>
+<!-- Declares the hybrid joints, IMU, and foot-contact interfaces shared by real and simulated ros2_control backends. -->
+
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro">
+  <xacro:macro name="hybrid_control_joint" params="name initial_position effort_limit simulated">
+    <joint name="${name}">
+      <command_interface name="position"/>
+      <command_interface name="velocity"/>
+      <command_interface name="kp"/>
+      <command_interface name="kd"/>
+      <command_interface name="effort">
+        <param name="min">${-effort_limit}</param>
+        <param name="max">${effort_limit}</param>
+      </command_interface>
+      <state_interface name="position"><param name="initial_value">${initial_position}</param></state_interface>
+      <state_interface name="velocity"><param name="initial_value">0.0</param></state_interface>
+      <state_interface name="effort"><param name="initial_value">0.0</param></state_interface>
+      <xacro:if value="${simulated}">
+        <state_interface name="applied_effort"><param name="initial_value">0.0</param></state_interface>
+      </xacro:if>
+    </joint>
+  </xacro:macro>
+
+  <xacro:macro name="contact_control_sensor" params="name">
+    <sensor name="${name}">
+      <state_interface name="contact"><param name="initial_value">0.0</param></state_interface>
+    </sensor>
+  </xacro:macro>
+
+  <xacro:macro name="covariance_interfaces" params="name diagonal">
+    <state_interface name="${name}.0"><param name="initial_value">${diagonal}</param></state_interface>
+    <state_interface name="${name}.1"><param name="initial_value">0.0</param></state_interface>
+    <state_interface name="${name}.2"><param name="initial_value">0.0</param></state_interface>
+    <state_interface name="${name}.3"><param name="initial_value">0.0</param></state_interface>
+    <state_interface name="${name}.4"><param name="initial_value">${diagonal}</param></state_interface>
+    <state_interface name="${name}.5"><param name="initial_value">0.0</param></state_interface>
+    <state_interface name="${name}.6"><param name="initial_value">0.0</param></state_interface>
+    <state_interface name="${name}.7"><param name="initial_value">0.0</param></state_interface>
+    <state_interface name="${name}.8"><param name="initial_value">${diagonal}</param></state_interface>
+  </xacro:macro>
+
+  <xacro:macro name="legged_ros2_control" params="hardware_plugin robot_type power_limit contact_threshold command_delay">
+    <ros2_control name="legged_system" type="system">
+      <hardware>
+        <plugin>${hardware_plugin}</plugin>
+        <param name="robot_type">${robot_type}</param>
+        <param name="power_limit">${power_limit}</param>
+        <param name="contact_threshold">${contact_threshold}</param>
+        <param name="command_delay">${command_delay}</param>
+      </hardware>
+
+      <xacro:hybrid_control_joint name="LF_HAA" initial_position="${-nominal_haa}" effort_limit="${hip_torque_max}" simulated="${hardware_plugin == 'legged_gazebo/LeggedHWSim'}"/>
+      <xacro:hybrid_control_joint name="LF_HFE" initial_position="${nominal_hfe}" effort_limit="${thigh_torque_max}" simulated="${hardware_plugin == 'legged_gazebo/LeggedHWSim'}"/>
+      <xacro:hybrid_control_joint name="LF_KFE" initial_position="${nominal_kfe}" effort_limit="${calf_torque_max}" simulated="${hardware_plugin == 'legged_gazebo/LeggedHWSim'}"/>
+      <xacro:hybrid_control_joint name="LH_HAA" initial_position="${-nominal_haa}" effort_limit="${hip_torque_max}" simulated="${hardware_plugin == 'legged_gazebo/LeggedHWSim'}"/>
+      <xacro:hybrid_control_joint name="LH_HFE" initial_position="${nominal_hfe}" effort_limit="${thigh_torque_max}" simulated="${hardware_plugin == 'legged_gazebo/LeggedHWSim'}"/>
+      <xacro:hybrid_control_joint name="LH_KFE" initial_position="${nominal_kfe}" effort_limit="${calf_torque_max}" simulated="${hardware_plugin == 'legged_gazebo/LeggedHWSim'}"/>
+      <xacro:hybrid_control_joint name="RF_HAA" initial_position="${nominal_haa}" effort_limit="${hip_torque_max}" simulated="${hardware_plugin == 'legged_gazebo/LeggedHWSim'}"/>
+      <xacro:hybrid_control_joint name="RF_HFE" initial_position="${nominal_hfe}" effort_limit="${thigh_torque_max}" simulated="${hardware_plugin == 'legged_gazebo/LeggedHWSim'}"/>
+      <xacro:hybrid_control_joint name="RF_KFE" initial_position="${nominal_kfe}" effort_limit="${calf_torque_max}" simulated="${hardware_plugin == 'legged_gazebo/LeggedHWSim'}"/>
+      <xacro:hybrid_control_joint name="RH_HAA" initial_position="${nominal_haa}" effort_limit="${hip_torque_max}" simulated="${hardware_plugin == 'legged_gazebo/LeggedHWSim'}"/>
+      <xacro:hybrid_control_joint name="RH_HFE" initial_position="${nominal_hfe}" effort_limit="${thigh_torque_max}" simulated="${hardware_plugin == 'legged_gazebo/LeggedHWSim'}"/>
+      <xacro:hybrid_control_joint name="RH_KFE" initial_position="${nominal_kfe}" effort_limit="${calf_torque_max}" simulated="${hardware_plugin == 'legged_gazebo/LeggedHWSim'}"/>
+
+      <sensor name="base_imu">
+        <state_interface name="orientation.x"><param name="initial_value">0.0</param></state_interface>
+        <state_interface name="orientation.y"><param name="initial_value">0.0</param></state_interface>
+        <state_interface name="orientation.z"><param name="initial_value">0.0</param></state_interface>
+        <state_interface name="orientation.w"><param name="initial_value">1.0</param></state_interface>
+        <state_interface name="angular_velocity.x"><param name="initial_value">0.0</param></state_interface>
+        <state_interface name="angular_velocity.y"><param name="initial_value">0.0</param></state_interface>
+        <state_interface name="angular_velocity.z"><param name="initial_value">0.0</param></state_interface>
+        <state_interface name="linear_acceleration.x"><param name="initial_value">0.0</param></state_interface>
+        <state_interface name="linear_acceleration.y"><param name="initial_value">0.0</param></state_interface>
+        <state_interface name="linear_acceleration.z"><param name="initial_value">9.81</param></state_interface>
+        <xacro:covariance_interfaces name="orientation_covariance" diagonal="0.0012"/>
+        <xacro:covariance_interfaces name="angular_velocity_covariance" diagonal="0.0004"/>
+        <xacro:covariance_interfaces name="linear_acceleration_covariance" diagonal="0.01"/>
+      </sensor>
+
+      <xacro:contact_control_sensor name="LF_FOOT"/>
+      <xacro:contact_control_sensor name="LH_FOOT"/>
+      <xacro:contact_control_sensor name="RF_FOOT"/>
+      <xacro:contact_control_sensor name="RH_FOOT"/>
+    </ros2_control>
+  </xacro:macro>
+</robot>

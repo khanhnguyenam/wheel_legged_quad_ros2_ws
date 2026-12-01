@@ -1,0 +1,22 @@
+<?xml version="1.0"?>
+<package format="3">
+  <name>ocs2_self_collision_visualization</name>
+  <version>0.0.0</version>
+  <description>Publishes Pinocchio self-collision distances as ROS 2 markers.</description>
+  <maintainer email="mittalma@ethz.ch">Mayank Mittal</maintainer>
+  <license>BSD-3-Clause</license>
+
+  <buildtool_depend>ament_cmake</buildtool_depend>
+  <depend>ocs2_core</depend>
+  <depend>ocs2_pinocchio_interface</depend>
+  <depend>ocs2_ros2_interfaces</depend>
+  <depend>ocs2_self_collision</depend>
+  <depend>coal</depend>
+  <depend>pinocchio</depend>
+  <depend>rclcpp</depend>
+  <depend>visualization_msgs</depend>
+
+  <export>
+    <build_type>ament_cmake</build_type>
+  </export>
+</package>

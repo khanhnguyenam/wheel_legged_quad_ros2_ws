@@ -1,0 +1,7 @@
+# Selects the Go1 model resources for either estimator variant.
+legged_controller:
+  ros__parameters:
+    robot_type: go1
+legged_cheater_controller:
+  ros__parameters:
+    robot_type: go1

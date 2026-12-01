@@ -1,0 +1,39 @@
+<?xml version="1.0"?>
+<package format="3">
+  <name>legged_gazebo</name>
+  <version>0.1.0</version>
+  <description>Gazebo Sim hardware backend for legged_control.</description>
+  <maintainer email="being2@example.com">being2</maintainer>
+  <license>BSD-3-Clause</license>
+
+  <buildtool_depend>ament_cmake</buildtool_depend>
+  <depend>angles</depend>
+  <depend>gz_ros2_control</depend>
+  <depend>hardware_interface</depend>
+  <depend>ignition-msgs8</depend>
+  <depend>ignition-transport11</depend>
+  <depend>pluginlib</depend>
+  <depend>rclcpp</depend>
+  <depend>rclcpp_lifecycle</depend>
+  <depend condition="$GZ_VERSION == 'harmonic'">gz-sim8</depend>
+  <depend condition="$GZ_VERSION == '' or $GZ_VERSION == 'fortress'">ignition-gazebo6</depend>
+  <exec_depend>controller_manager</exec_depend>
+  <exec_depend>legged_controllers</exec_depend>
+  <exec_depend>launch</exec_depend>
+  <exec_depend>launch_ros</exec_depend>
+  <depend>nav_msgs</depend>
+  <depend>geometry_msgs</depend>
+  <depend>legged_interface</depend>
+  <depend>sensor_msgs</depend>
+  <exec_depend>b2w_description</exec_depend>
+  <exec_depend>robot_state_publisher</exec_depend>
+  <exec_depend>ros_gz_bridge</exec_depend>
+  <exec_depend>ros_gz_sim</exec_depend>
+  <exec_depend>rosgraph_msgs</exec_depend>
+  <exec_depend>xacro</exec_depend>
+
+  <export>
+    <build_type>ament_cmake</build_type>
+    <gazebo_ros gazebo_model_path="${prefix}" plugin_path="${prefix}/../../lib"/>
+  </export>
+</package>

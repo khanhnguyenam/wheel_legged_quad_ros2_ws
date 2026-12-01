@@ -1,0 +1,22 @@
+# Configures the ROS 2 controller manager and both estimator variants.
+controller_manager:
+  ros__parameters:
+    update_rate: 500
+    joint_state_broadcaster:
+      type: joint_state_broadcaster/JointStateBroadcaster
+    legged_controller:
+      type: legged/LeggedController
+    legged_cheater_controller:
+      type: legged/LeggedCheaterController
+
+legged_controller:
+  ros__parameters:
+    robot_type: a1
+    imu_name: base_imu
+    joint_kd: 3.0
+
+legged_cheater_controller:
+  ros__parameters:
+    robot_type: a1
+    imu_name: base_imu
+    joint_kd: 3.0

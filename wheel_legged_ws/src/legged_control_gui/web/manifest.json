@@ -1,0 +1,10 @@
+{
+  "name": "Legged Robot Control",
+  "short_name": "Robot Control",
+  "description": "Gait and velocity control for ROS 2 legged robots",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f4f7fb",
+  "theme_color": "#f4f7fb",
+  "orientation": "any"
+}

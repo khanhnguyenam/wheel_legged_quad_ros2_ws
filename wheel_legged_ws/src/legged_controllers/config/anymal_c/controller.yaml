@@ -1,0 +1,43 @@
+# Selects the ANYmal C resources and ROS 2 control interfaces.
+
+legged_controller:
+  ros__parameters:
+    robot_type: anymal_c
+    description_package: anymal_c_simple_description
+    urdf_relative_path: urdf/anymal.urdf
+    imu_name: base_imu
+    joint_kd: 3.0
+    joint_names: 
+      - LF_HAA
+      - LF_HFE
+      - LF_KFE
+      - LH_HAA
+      - LH_HFE
+      - LH_KFE
+      - RF_HAA
+      - RF_HFE
+      - RF_KFE
+      - RH_HAA
+      - RH_HFE
+      - RH_KFE
+
+legged_cheater_controller:
+  ros__parameters:
+    robot_type: anymal_c
+    description_package: anymal_c_simple_description
+    urdf_relative_path: urdf/anymal.urdf
+    imu_name: base_imu
+    joint_kd: 3.0
+    joint_names: 
+      - LF_HAA
+      - LF_HFE
+      - LF_KFE
+      - LH_HAA
+      - LH_HFE
+      - LH_KFE
+      - RF_HAA
+      - RF_HFE
+      - RF_KFE
+      - RH_HAA
+      - RH_HFE
+      - RH_KFE

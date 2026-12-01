@@ -1,0 +1,73 @@
+<?xml version="1.0"?>
+<!-- Defines the shared floating-base quadruped model and selects one parameter profile. -->
+
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro" name="robot">
+
+    <xacro:arg name="robot_type" default="a1"/>
+    <xacro:arg name="hardware_plugin" default="mock_components/GenericSystem"/>
+    <xacro:arg name="power_limit" default="4"/>
+    <xacro:arg name="contact_threshold" default="40"/>
+    <xacro:arg name="command_delay" default="0.009"/>
+    <xacro:arg name="use_sim" default="false"/>
+
+    <xacro:include filename="common/materials.xacro"/>
+    <xacro:include filename="common/leg.xacro"/>
+    <xacro:include filename="common/imu.xacro"/>
+    <xacro:include filename="common/ros2_control.xacro"/>
+    <xacro:include filename="common/gazebo.xacro"/>
+
+    <xacro:include filename="$(arg robot_type)/const.xacro"/>
+
+    <xacro:property name="mesh_path" value="package://legged_unitree_description/meshes/$(arg robot_type)"/>
+
+    <link name="base">
+        <visual>
+            <origin rpy="0 0 0" xyz="0 0 0"/>
+            <geometry>
+                <mesh filename="${mesh_path}/trunk.dae" scale="1 1 1"/>
+            </geometry>
+        </visual>
+        <collision>
+            <origin rpy="0 0 0" xyz="0 0 0"/>
+            <geometry>
+                <box size="${trunk_length} ${trunk_width} ${trunk_height}"/>
+            </geometry>
+        </collision>
+        <inertial>
+            <origin rpy="0 0 0" xyz="${trunk_com_x} ${trunk_com_y} ${trunk_com_z}"/>
+            <mass value="${trunk_mass}"/>
+            <inertia
+                    ixx="${trunk_ixx}" ixy="${trunk_ixy}" ixz="${trunk_ixz}"
+                    iyy="${trunk_iyy}" iyz="${trunk_iyz}"
+                    izz="${trunk_izz}"/>
+        </inertial>
+    </link>
+
+    <xacro:IMU connected_to="base" imu_name="base_imu" xyz="0. 0. 0." rpy="0. 0. 0."/>
+
+
+    <xacro:leg prefix="LF" mesh_path="${mesh_path}" mirror="1" mirror_dae="True" front_hind="1" front_hind_dae="True">
+        <origin rpy="0 0 0" xyz="${leg_offset_x} ${leg_offset_y} 0"/>
+    </xacro:leg>
+
+    <xacro:leg prefix="LH" mesh_path="${mesh_path}" mirror="1" mirror_dae="True" front_hind="-1" front_hind_dae="False">
+        <origin rpy="0 0 0" xyz="${-leg_offset_x} ${leg_offset_y} 0"/>
+    </xacro:leg>
+
+    <xacro:leg prefix="RF" mesh_path="${mesh_path}" mirror="-1" mirror_dae="False" front_hind="1" front_hind_dae="True">
+        <origin rpy="0 0 0" xyz="${leg_offset_x} ${-leg_offset_y} 0"/>
+    </xacro:leg>
+
+    <xacro:leg prefix="RH" mesh_path="${mesh_path}" mirror="-1" mirror_dae="False" front_hind="-1" front_hind_dae="False">
+        <origin rpy="0 0 0" xyz="${-leg_offset_x} ${-leg_offset_y} 0"/>
+    </xacro:leg>
+
+    <xacro:legged_ros2_control hardware_plugin="$(arg hardware_plugin)" robot_type="$(arg robot_type)"
+                                power_limit="$(arg power_limit)" contact_threshold="$(arg contact_threshold)"
+                                command_delay="$(arg command_delay)"/>
+
+    <xacro:if value="$(arg use_sim)">
+        <xacro:legged_gazebo_plugins/>
+    </xacro:if>
+
+</robot>

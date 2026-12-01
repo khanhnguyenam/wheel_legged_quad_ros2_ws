@@ -1,0 +1,29 @@
+<?xml version="1.0"?>
+<?xml-model href="http://download.ros.org/schema/package_format3.xsd" schematypens="http://www.w3.org/2001/XMLSchema"?>
+<package format="3">
+  <name>legged_interface</name>
+  <version>0.1.0</version>
+  <description>Robot-specific OCS2 formulation, constraints, costs, initialization, and reference management.</description>
+  <maintainer email="being2@todo.todo">being2</maintainer>
+  <license>BSD-3-Clause</license>
+
+  <buildtool_depend>ament_cmake</buildtool_depend>
+
+  <depend>ament_index_cpp</depend>
+  <depend>boost</depend>
+  <depend>eigen</depend>
+  <depend>coal</depend>
+  <depend>pinocchio</depend>
+  <depend>legged_common</depend>
+  <depend>ocs2_legged_robot</depend>
+  <depend>ocs2_self_collision</depend>
+  <depend>ocs2_sqp</depend>
+  <buildtool_depend>rosidl_default_generators</buildtool_depend>
+  <depend>geometry_msgs</depend>
+  <depend>std_msgs</depend>
+  <exec_depend>rosidl_default_runtime</exec_depend>
+  <member_of_group>rosidl_interface_packages</member_of_group>
+  <export>
+    <build_type>ament_cmake</build_type>
+  </export>
+</package>

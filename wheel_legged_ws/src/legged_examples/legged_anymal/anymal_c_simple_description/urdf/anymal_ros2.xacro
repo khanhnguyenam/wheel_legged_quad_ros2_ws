@@ -1,0 +1,211 @@
+<?xml version="1.0"?>
+<!-- Adds ros2_control and Gazebo integration to the upstream ANYmal C URDF. -->
+
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro" name="anymal">
+
+  <xacro:arg name="hardware_plugin"
+             default="legged_gazebo/LeggedHWSim"/>
+  <xacro:property name="hardware_plugin" value="$(arg hardware_plugin)"/>
+  <xacro:arg name="command_delay" default="0.009"/>
+  <xacro:arg name="use_sim" default="true"/>
+
+  <!-- Keep the upstream robot model unchanged. -->
+  <xacro:include filename="anymal.urdf"/>
+
+  <xacro:property name="joint_effort_limit" value="80.0"/>
+
+  <!-- Defines one hybrid joint used by the WBC controller. -->
+  <xacro:macro name="hybrid_joint"
+               params="name initial_position">
+    <joint name="${name}">
+      <command_interface name="position"/>
+      <command_interface name="velocity"/>
+      <command_interface name="kp"/>
+      <command_interface name="kd"/>
+
+      <command_interface name="effort">
+        <param name="min">${-joint_effort_limit}</param>
+        <param name="max">${joint_effort_limit}</param>
+      </command_interface>
+
+      <state_interface name="position">
+        <param name="initial_value">${initial_position}</param>
+      </state_interface>
+
+      <state_interface name="velocity">
+        <param name="initial_value">0.0</param>
+      </state_interface>
+
+      <state_interface name="effort">
+        <param name="initial_value">0.0</param>
+      </state_interface>
+      <xacro:if value="${hardware_plugin == 'legged_gazebo/LeggedHWSim'}">
+        <state_interface name="applied_effort"><param name="initial_value">0.0</param></state_interface>
+      </xacro:if>
+    </joint>
+  </xacro:macro>
+
+  <!-- Defines one covariance matrix as nine ros2_control interfaces. -->
+  <xacro:macro name="covariance_interfaces"
+               params="name diagonal">
+    <state_interface name="${name}.0">
+      <param name="initial_value">${diagonal}</param>
+    </state_interface>
+    <state_interface name="${name}.1">
+      <param name="initial_value">0.0</param>
+    </state_interface>
+    <state_interface name="${name}.2">
+      <param name="initial_value">0.0</param>
+    </state_interface>
+    <state_interface name="${name}.3">
+      <param name="initial_value">0.0</param>
+    </state_interface>
+    <state_interface name="${name}.4">
+      <param name="initial_value">${diagonal}</param>
+    </state_interface>
+    <state_interface name="${name}.5">
+      <param name="initial_value">0.0</param>
+    </state_interface>
+    <state_interface name="${name}.6">
+      <param name="initial_value">0.0</param>
+    </state_interface>
+    <state_interface name="${name}.7">
+      <param name="initial_value">0.0</param>
+    </state_interface>
+    <state_interface name="${name}.8">
+      <param name="initial_value">${diagonal}</param>
+    </state_interface>
+  </xacro:macro>
+
+  <!-- Defines one binary foot-contact state interface. -->
+  <xacro:macro name="contact_interface" params="name">
+    <sensor name="${name}">
+      <state_interface name="contact">
+        <param name="initial_value">0.0</param>
+      </state_interface>
+    </sensor>
+  </xacro:macro>
+
+  <ros2_control name="legged_system" type="system">
+    <hardware>
+      <plugin>$(arg hardware_plugin)</plugin>
+      <param name="robot_type">anymal_c</param>
+      <param name="command_delay">$(arg command_delay)</param>
+    </hardware>
+
+    <!-- Pinocchio/controller order: LF, LH, RF, RH. -->
+    <xacro:hybrid_joint name="LF_HAA" initial_position="-0.25"/>
+    <xacro:hybrid_joint name="LF_HFE" initial_position="0.60"/>
+    <xacro:hybrid_joint name="LF_KFE" initial_position="-0.85"/>
+
+    <xacro:hybrid_joint name="LH_HAA" initial_position="-0.25"/>
+    <xacro:hybrid_joint name="LH_HFE" initial_position="-0.60"/>
+    <xacro:hybrid_joint name="LH_KFE" initial_position="0.85"/>
+
+    <xacro:hybrid_joint name="RF_HAA" initial_position="0.25"/>
+    <xacro:hybrid_joint name="RF_HFE" initial_position="0.60"/>
+    <xacro:hybrid_joint name="RF_KFE" initial_position="-0.85"/>
+
+    <xacro:hybrid_joint name="RH_HAA" initial_position="0.25"/>
+    <xacro:hybrid_joint name="RH_HFE" initial_position="-0.60"/>
+    <xacro:hybrid_joint name="RH_KFE" initial_position="0.85"/>
+
+    <sensor name="base_imu">
+      <state_interface name="orientation.x">
+        <param name="initial_value">0.0</param>
+      </state_interface>
+      <state_interface name="orientation.y">
+        <param name="initial_value">0.0</param>
+      </state_interface>
+      <state_interface name="orientation.z">
+        <param name="initial_value">0.0</param>
+      </state_interface>
+      <state_interface name="orientation.w">
+        <param name="initial_value">1.0</param>
+      </state_interface>
+
+      <state_interface name="angular_velocity.x">
+        <param name="initial_value">0.0</param>
+      </state_interface>
+      <state_interface name="angular_velocity.y">
+        <param name="initial_value">0.0</param>
+      </state_interface>
+      <state_interface name="angular_velocity.z">
+        <param name="initial_value">0.0</param>
+      </state_interface>
+
+      <state_interface name="linear_acceleration.x">
+        <param name="initial_value">0.0</param>
+      </state_interface>
+      <state_interface name="linear_acceleration.y">
+        <param name="initial_value">0.0</param>
+      </state_interface>
+      <state_interface name="linear_acceleration.z">
+        <param name="initial_value">9.81</param>
+      </state_interface>
+
+      <xacro:covariance_interfaces
+          name="orientation_covariance"
+          diagonal="0.0012"/>
+      <xacro:covariance_interfaces
+          name="angular_velocity_covariance"
+          diagonal="0.0004"/>
+      <xacro:covariance_interfaces
+          name="linear_acceleration_covariance"
+          diagonal="0.01"/>
+    </sensor>
+
+    <xacro:contact_interface name="LF_FOOT"/>
+    <xacro:contact_interface name="LH_FOOT"/>
+    <xacro:contact_interface name="RF_FOOT"/>
+    <xacro:contact_interface name="RH_FOOT"/>
+  </ros2_control>
+
+  <!-- Adds one Gazebo contact sensor and preserves its foot link. -->
+  <xacro:macro name="gazebo_foot_contact" params="prefix">
+    <gazebo reference="${prefix}_shank_fixed_${prefix}_FOOT">
+      <disableFixedJointLumping>true</disableFixedJointLumping>
+      <preserveFixedJoint>true</preserveFixedJoint>
+    </gazebo>
+
+    <gazebo reference="${prefix}_FOOT">
+      <mu1>0.6</mu1>
+      <mu2>0.6</mu2>
+
+      <sensor name="${prefix}_FOOT_contact" type="contact">
+        <always_on>true</always_on>
+        <update_rate>1000</update_rate>
+        <visualize>false</visualize>
+
+        <contact>
+          <!-- The second collision is the spherical foot collision. -->
+          <collision>${prefix}_FOOT_collision_1</collision>
+        </contact>
+      </sensor>
+    </gazebo>
+  </xacro:macro>
+
+  <xacro:if value="$(arg use_sim)">
+    <xacro:gazebo_foot_contact prefix="LF"/>
+    <xacro:gazebo_foot_contact prefix="LH"/>
+    <xacro:gazebo_foot_contact prefix="RF"/>
+    <xacro:gazebo_foot_contact prefix="RH"/>
+
+    <gazebo>
+      <plugin filename="gz_ros2_control-system"
+              name="gz_ros2_control::GazeboSimROS2ControlPlugin">
+        <parameters>$(find legged_controllers)/config/controllers.yaml</parameters>
+      </plugin>
+
+      <plugin filename="ignition-gazebo-odometry-publisher-system"
+              name="ignition::gazebo::systems::OdometryPublisher">
+        <dimensions>3</dimensions>
+        <odom_frame>world</odom_frame>
+        <robot_base_frame>base</robot_base_frame>
+        <odom_topic>/ground_truth/state</odom_topic>
+        <odom_publish_frequency>500</odom_publish_frequency>
+      </plugin>
+    </gazebo>
+  </xacro:if>
+
+</robot>

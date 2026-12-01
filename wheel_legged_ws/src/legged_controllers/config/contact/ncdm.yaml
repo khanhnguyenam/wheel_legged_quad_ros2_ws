@@ -1,0 +1,6 @@
+legged_controller:
+  ros__parameters:
+    contact_source: ncdm
+legged_cheater_controller:
+  ros__parameters:
+    contact_source: ncdm

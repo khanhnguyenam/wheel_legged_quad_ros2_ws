@@ -1,0 +1,29 @@
+b2w_ground_truth_wbc:
+  ros__parameters:
+    drive_speed_limit: 0.50
+    drive_yaw_rate_limit: 0.25
+    trot_speed_limit: 0.075
+    trot_reverse_speed_limit: 0.045
+    roll_speed_limit: 0.09
+    swing_roll_limit: 0.045
+    yaw_rate_limit: 0.30
+    swing_yaw_rate_limit: 0.18
+    pair_yaw_rate_limit: 0.14
+    touchdown_step_m: 0.055
+    swing_height_m: 0.055
+    min_swing_height_m: 0.041
+    support_margin_m: 0.018
+    shift_margin_m: 0.082
+    cost:
+      wheel:
+        rolling_acceleration: 0.003
+        rolling_velocity: 3.0
+        rolling_travel: 45.0
+        swing_acceleration: 0.006
+        touchdown_longitudinal: 320.0
+        touchdown_lateral: 600.0
+        swing_clearance: 600.0
+      base:
+        acceleration: 0.04
+        velocity: 1.5
+        displacement: 25.0
