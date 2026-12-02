@@ -18,5 +18,6 @@
   <depend>legged_common</depend>
   <depend>ocs2_legged_robot</depend>
   <depend>pinocchio</depend>
+  <test_depend>ament_cmake_gtest</test_depend>
   <export><build_type>ament_cmake</build_type></export>
 </package>

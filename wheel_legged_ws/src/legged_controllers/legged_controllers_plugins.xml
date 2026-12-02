@@ -7,4 +7,8 @@
          base_class_type="controller_interface::ControllerInterface">
     <description>OCS2 MPC and WBC controller using simulator ground-truth odometry.</description>
   </class>
+  <class name="legged/JointCommandController" type="legged::JointCommandController"
+         base_class_type="controller_interface::ControllerInterface">
+    <description>Named torque commands for hybrid joint hardware.</description>
+  </class>
 </library>

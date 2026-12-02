@@ -1,4 +1,5 @@
 #include "legged_controllers/gait/HybridLocomotion.hpp"
+#include "legged_controllers/gait/BrakeTarget.hpp"
 
 #include "legged_interface/constraint/SupportSegment.hpp"
 
@@ -413,12 +414,12 @@ void HybridLocomotion::startBrake(double time, const LocomotionState* measured)
     plan_->body_horizon.reset();
     ++phase_generation_;
     if (measured) {
-        Vector3 center = Vector3::Zero();
-        for (const auto& p : measured->wheel_contact_W) {
-            center += p / kLegCount;
+        WheelPositions final_contacts;
+        for (std::size_t i = 0; i < kLegCount; ++i) {
+            final_contacts[i] = plan_->wheels[i].first.sample(brake_duration_s_).p;
         }
-        Vector3 target = com.p + .5 * brake_duration_s_ * com.v;
-        target.head<2>() += .50 * (center.head<2>() - target.head<2>());
+        Vector3 target = brakeTarget(com.p, com.v, brake_duration_s_, measured->wheel_contact_W,
+                                     final_contacts, brake_footprint_preview_);
         target.z() = measured->ground_z + nominal_clearance_m_;
         if (measured->terrain.valid) {
             const auto& normal = measured->terrain.normal_W;

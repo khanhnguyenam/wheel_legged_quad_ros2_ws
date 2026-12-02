@@ -2,8 +2,7 @@
 
 #include "legged_estimation/StateEstimateBase.h"
 
-#include <atomic>
-#include <realtime_tools/realtime_buffer.hpp>
+#include "legged_estimation/GroundTruthOdometry.h"
 
 #pragma once
 namespace legged {
@@ -19,14 +18,10 @@ class FromTopicStateEstimate : public StateEstimateBase {
                  const matrix3_t& linearAccelCovariance) override{};
 
   vector_t update(const rclcpp::Time& time, const rclcpp::Duration& period) override;
-  bool isReady() const override { return receivedOdometry_.load(std::memory_order_acquire); }
+  bool isReady() const override { return groundTruth_ && groundTruth_->isReady(); }
 
  private:
-  void callback(const nav_msgs::msg::Odometry::SharedPtr msg);
-
-  rclcpp::Subscription<nav_msgs::msg::Odometry>::SharedPtr sub_;
-  realtime_tools::RealtimeBuffer<nav_msgs::msg::Odometry> buffer_;
-  std::atomic_bool receivedOdometry_{false};
+  std::unique_ptr<GroundTruthOdometry> groundTruth_;
 };
 
 }  // namespace legged

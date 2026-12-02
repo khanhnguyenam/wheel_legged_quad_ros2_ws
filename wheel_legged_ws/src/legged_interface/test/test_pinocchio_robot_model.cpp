@@ -11,6 +11,10 @@
 
 #include <array>
 #include <cmath>
+#include <filesystem>
+#include <fstream>
+#include <sstream>
+#include <unistd.h>
 
 namespace {
 
@@ -146,3 +150,46 @@ TEST(PinocchioRobotModelTest, MassAndBiasMatchIndependentRnea)
 }
 
 }  // namespace
+
+TEST(PinocchioRobotModelConfigurationTest, RenamedRobotKeepsDynamicsAndRejectsDuplicates)
+{
+    std::ifstream input(B2W_TEST_URDF);
+    ASSERT_TRUE(input.good());
+    std::ostringstream buffer;
+    buffer << input.rdbuf();
+    std::string urdf = buffer.str();
+    wql::WheelLeggedModelNames names;
+    auto replaceAll = [&urdf](const std::string& from, const std::string& to) {
+        std::size_t pos = 0;
+        while ((pos = urdf.find(from, pos)) != std::string::npos) {
+            urdf.replace(pos, from.size(), to);
+            pos += to.size();
+        }
+    };
+    for (auto& frame : names.wheel_frames) {
+        replaceAll(frame, "renamed_" + frame);
+        frame = "renamed_" + frame;
+    }
+    for (std::size_t i = 0; i < names.joints.size(); ++i) {
+        if (i % 4 != 3) replaceAll(names.joints[i], "renamed_" + names.joints[i]);
+        names.joints[i] = "renamed_" + names.joints[i];
+    }
+    const auto path = std::filesystem::temp_directory_path() /
+        ("renamed_wheel_robot_" + std::to_string(getpid()) + ".urdf");
+    { std::ofstream output(path); ASSERT_TRUE(output.good()); output << urdf; }
+    const auto parameters = wql::SyntheticRobotModel::exampleParameters();
+    wql::PinocchioRobotModel original(B2W_TEST_URDF, parameters);
+    wql::PinocchioRobotModel renamed(path.string(), parameters, {}, names);
+    const auto a = original.evaluate(sampleState());
+    const auto b = renamed.evaluate(sampleState());
+    ASSERT_TRUE(a) << a.status.message;
+    ASSERT_TRUE(b) << b.status.message;
+    EXPECT_NEAR((a.data.M - b.data.M).norm(), 0.0, 1e-10);
+    EXPECT_NEAR((a.data.h - b.data.h).norm(), 0.0, 1e-10);
+    for (std::size_t leg = 0; leg < 4; ++leg) {
+        EXPECT_NEAR((a.data.wheel_center[leg].J_W - b.data.wheel_center[leg].J_W).norm(), 0.0, 1e-10);
+    }
+    names.joints[1] = names.joints[0];
+    EXPECT_THROW((wql::PinocchioRobotModel(path.string(), parameters, {}, names)), std::invalid_argument);
+    std::filesystem::remove(path);
+}

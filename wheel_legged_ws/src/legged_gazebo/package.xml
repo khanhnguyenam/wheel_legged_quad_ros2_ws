@@ -10,6 +10,7 @@
   <depend>angles</depend>
   <depend>gz_ros2_control</depend>
   <depend>hardware_interface</depend>
+  <depend>legged_common</depend>
   <depend>ignition-msgs8</depend>
   <depend>ignition-transport11</depend>
   <depend>pluginlib</depend>

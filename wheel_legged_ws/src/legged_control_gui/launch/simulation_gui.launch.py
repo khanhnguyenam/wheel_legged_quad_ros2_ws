@@ -39,8 +39,8 @@ def generate_launch_description():
         DeclareLaunchArgument("locomotion_config", default_value=PathJoinSubstitution([
             FindPackageShare("legged_controllers"), "config", "b2w",
             PythonExpression(["'wheel_legged_trot_fast.yaml' if '", LaunchConfiguration("profile"), "' == 'fast' else 'locomotion.yaml'"])])),
-        DeclareLaunchArgument("server_address", default_value="127.0.0.1"),
-        DeclareLaunchArgument("server_port", default_value="8080"),
+        DeclareLaunchArgument("server_address", default_value="127.42.37.19"),
+        DeclareLaunchArgument("server_port", default_value="49371"),
         OpaqueFunction(function=simulation),
         IncludeLaunchDescription(
             PythonLaunchDescriptionSource(PathJoinSubstitution([

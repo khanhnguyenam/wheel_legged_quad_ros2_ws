@@ -10,6 +10,8 @@
 #include <gz/sim/components/JointPositionReset.hh>
 #include <gz/sim/components/JointVelocity.hh>
 
+#include <legged_common/hardware_interface/JointCommand.h>
+
 #include <geometry_msgs/msg/pose_array.hpp>
 #include <legged_interface/msg/wheel_contact_probabilities.hpp>
 #include <nav_msgs/msg/odometry.hpp>
@@ -53,6 +55,7 @@ class B2WActuatorSystem final : public sim::System, public sim::ISystemConfigure
 
   void Configure(const sim::Entity& entity, const std::shared_ptr<const sdf::Element>& sdf,
                  sim::EntityComponentManager& ecm, sim::EventManager&) override {
+    actuate_ = sdf->Get<bool>("actuate", true).first;
     sim::Model model(entity);
     static constexpr std::array<const char*, 4> legs{"FR", "FL", "RR", "RL"};
     static constexpr std::array<const char*, 4> parts{"hip", "thigh", "calf", "foot"};
@@ -90,7 +93,7 @@ class B2WActuatorSystem final : public sim::System, public sim::ISystemConfigure
         if (!ecm.Component<comp::JointForceCmd>(joints_[i])) {
           ecm.CreateComponent(joints_[i], comp::JointForceCmd({0.0}));
         }
-        ecm.CreateComponent(joints_[i], comp::JointPositionReset({nominal_[i]}));
+        if (actuate_) ecm.CreateComponent(joints_[i], comp::JointPositionReset({nominal_[i]}));
       }
     }
     hold_ = nominal_;
@@ -109,11 +112,11 @@ class B2WActuatorSystem final : public sim::System, public sim::ISystemConfigure
     node_ = std::make_shared<rclcpp::Node>("b2w_fortress_actuator",
                                            rclcpp::NodeOptions().context(context_));
     const auto qos = rclcpp::SensorDataQoS();
-    jointPub_ = node_->create_publisher<JointState>("/joint_states", qos);
+    if (actuate_) jointPub_ = node_->create_publisher<JointState>("/joint_states", qos);
     contactPub_ = node_->create_publisher<Contacts>("/wheel_contact_probabilities", qos);
     terrainPub_ = node_->create_publisher<PoseArray>("/b2w/terrain_contact_points", qos);
     odomPub_ = node_->create_publisher<Odometry>("/b2w/controller_odometry", qos);
-    torqueSub_ = node_->create_subscription<JointState>(
+    if (actuate_) torqueSub_ = node_->create_subscription<JointState>(
         "/b2w/wbc_torque", qos, [this](const JointState& msg) {
           if (msg.name.size() != names_.size() || msg.effort.size() != names_.size() ||
               !std::equal(names_.begin(), names_.end(), msg.name.begin()) ||
@@ -140,7 +143,7 @@ class B2WActuatorSystem final : public sim::System, public sim::ISystemConfigure
   }
 
   void PreUpdate(const sim::UpdateInfo& info, sim::EntityComponentManager& ecm) override {
-    if (!node_ || info.paused) return;
+    if (!node_ || info.paused || !actuate_) return;
     const auto stamp = std::chrono::duration_cast<std::chrono::nanoseconds>(info.simTime).count();
     if (!readJoints(ecm, position_, velocity_)) return;
 
@@ -170,8 +173,9 @@ class B2WActuatorSystem final : public sim::System, public sim::ISystemConfigure
 
     for (std::size_t i = 0; i < joints_.size(); ++i) {
       const bool wheel = i % 4 == 3;
-      const double holdEffort = (wheel ? wheelKp_ : legKp_) * (hold_[i] - position_[i])
-          - (wheel ? wheelKd_ : legKd_) * velocity_[i];
+      const legged::JointCommand holdCommand{hold_[i], 0.0, wheel ? wheelKp_ : legKp_,
+                                             wheel ? wheelKd_ : legKd_, 0.0};
+      const double holdEffort = legged::jointEffort(holdCommand, position_[i], velocity_[i]);
       const double effort = (1. - blend) * holdEffort + blend * torque[i];
       applied_[i] = std::isfinite(effort) ? std::clamp(effort, -limits_[i], limits_[i]) : 0.;
       ecm.SetComponentData<comp::JointForceCmd>(joints_[i], {applied_[i]});
@@ -248,7 +252,7 @@ class B2WActuatorSystem final : public sim::System, public sim::ISystemConfigure
     odomPub_->publish(odom);
     contactPub_->publish(contact);
     terrainPub_->publish(terrain);
-    jointPub_->publish(joint);
+    if (actuate_) jointPub_->publish(joint);
   }
 
  private:
@@ -265,6 +269,7 @@ class B2WActuatorSystem final : public sim::System, public sim::ISystemConfigure
   }
 
   static constexpr std::int64_t kTimeout = 50000000;
+  bool actuate_{true};
   sim::Entity base_{sim::kNullEntity};
   std::array<sim::Entity, 16> joints_{};
   std::array<std::vector<sim::Entity>, 4> collisions_;

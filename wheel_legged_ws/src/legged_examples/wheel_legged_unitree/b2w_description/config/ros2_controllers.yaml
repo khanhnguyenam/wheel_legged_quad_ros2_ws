@@ -1,0 +1,24 @@
+controller_manager:
+  ros__parameters:
+    update_rate: 500
+    joint_state_broadcaster:
+      type: joint_state_broadcaster/JointStateBroadcaster
+    joint_command_controller:
+      type: legged/JointCommandController
+
+joint_command_controller:
+  ros__parameters:
+    use_sim_time: true
+    command_topic: /b2w/wbc_torque
+    command_timeout: 0.05
+    handover_duration: 0.2
+    joints: [FR_hip_joint, FR_thigh_joint, FR_calf_joint, FR_foot_joint, FL_hip_joint, FL_thigh_joint, FL_calf_joint, FL_foot_joint, RR_hip_joint, RR_thigh_joint, RR_calf_joint, RR_foot_joint, RL_hip_joint, RL_thigh_joint, RL_calf_joint, RL_foot_joint]
+    effort_limits: [200.0, 200.0, 320.0, 20.0, 200.0, 200.0, 320.0, 20.0, 200.0, 200.0, 320.0, 20.0, 200.0, 200.0, 320.0, 20.0]
+    hold_kp: [1800.0, 1800.0, 1800.0, 35.0, 1800.0, 1800.0, 1800.0, 35.0, 1800.0, 1800.0, 1800.0, 35.0, 1800.0, 1800.0, 1800.0, 35.0]
+    hold_kd: [80.0, 80.0, 80.0, 2.0, 80.0, 80.0, 80.0, 2.0, 80.0, 80.0, 80.0, 2.0, 80.0, 80.0, 80.0, 2.0]
+
+joint_state_broadcaster:
+  ros__parameters:
+    use_sim_time: true
+    map_interface_to_joint_state:
+      effort: applied_effort

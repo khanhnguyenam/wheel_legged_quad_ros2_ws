@@ -1,7 +1,6 @@
 # Wheel-Legged Quadruped ROS 2 Workspace
 
-This repo is developed based on [legged_control of ETH Zurich](https://github.com/leggedrobotics/legged_control.git).
-ROS 2 Humble simulation and control workspace for the Unitree B2W and several
+This repo is developed based on [legged_control of ETH Zurich](https://github.com/leggedrobotics/legged_control.git). ROS 2 Humble simulation and control workspace for the Unitree B2W and several
 quadruped models. The B2W controller combines Pinocchio, online wheel and base
 trajectory optimization, and a hierarchical whole-body controller. It uses
 Gazebo ground truth for base state and wheel contacts.
@@ -34,7 +33,7 @@ Pinocchio 3.9.0 and Coal 3.0.2. A desktop session with graphics support is
 needed for the Gazebo window. Internet access is needed during the first OCS2
 builds to download BLASFEO, HPIPM and qpOASES.
 
-1. Install [ROS 2 Humble Desktop](https://docs.ros.org/en/humble/Installation/Ubuntu-Install-Debians.html), including the ROS apt repository.
+1. Install [ROS 2 Humble Desktop](https://docs.ros.org/en/humble/Installation.html), including the ROS apt repository.
 2. Install the build tools, ROS control packages and Gazebo integration.
 
    ```bash
@@ -134,7 +133,7 @@ ros2 launch legged_control_gui simulation_gui.launch.py robot:=b2w
 Open the control page in a second terminal or enter the address in a browser.
 
 ```bash
-xdg-open http://127.0.0.1:8080
+xdg-open http://127.42.37.19:49371
 ```
 
 Wait for the robot to settle, select **Enable Control**, then choose a gait.
@@ -161,7 +160,7 @@ speed, release the forward command and let the robot slow down first.
 
 Optional launch arguments include `gui:=false` for headless Gazebo,
 `lidar:=false` to disable the B2W LiDAR and `server_port:=8081` to select a
-different GUI port. The default GUI server address is `127.0.0.1`.
+different GUI port. The default GUI server address is `127.42.37.19`.
 
 ## Run legged models
 
@@ -171,7 +170,7 @@ source ./source_env.sh
 ros2 launch legged_control_gui simulation_gui.launch.py robot:=a1
 ```
 
-Open `http://127.0.0.1:8080`, enable control and choose a gait. Supported robot
+Open `http://127.42.37.19:49371`, enable control and choose a gait. Supported robot
 values are `a1`, `aliengo`, `go1` and `anymal_c`. The default `cheater:=true`
 uses Gazebo ground truth for the base state. Append `cheater:=false` to use the
 legged state estimator.

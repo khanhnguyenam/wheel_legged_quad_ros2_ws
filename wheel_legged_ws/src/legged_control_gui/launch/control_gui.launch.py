@@ -33,11 +33,11 @@ def generate_launch_description():
             ),
             DeclareLaunchArgument(
                 "server_address",
-                default_value="0.0.0.0",
+                default_value="127.42.37.19",
             ),
             DeclareLaunchArgument(
                 "server_port",
-                default_value="8080",
+                default_value="49371",
             ),
             DeclareLaunchArgument(
                 "max_linear_x",

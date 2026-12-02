@@ -3,6 +3,7 @@ b2w_ground_truth_wbc:
     wheel_legged.trot_transfer_s: 0.42
     wheel_legged.trot_swing_s: 0.30
     wheel_legged.preview_s: 0.35
+    wheel_legged.brake_footprint_preview: 1.0
     wheel_legged.wheel_speed_limit_mps: 1.70
     drive_speed_limit: 0.50
     drive_yaw_rate_limit: 0.25

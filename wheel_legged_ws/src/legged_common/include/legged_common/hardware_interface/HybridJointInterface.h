@@ -4,6 +4,8 @@
 
 #include <hardware_interface/loaned_command_interface.hpp>
 
+#include "legged_common/hardware_interface/JointCommand.h"
+
 namespace legged {
 
 inline constexpr char kPositionCommandInterface[] = "position";
@@ -27,6 +29,10 @@ class HybridJointHandle {
     kp_->set_value(kp);
     kd_->set_value(kd);
     effort_->set_value(effort);
+  }
+
+  void setCommand(const JointCommand& command) {
+    setCommand(command.position, command.velocity, command.kp, command.kd, command.effort);
   }
 
   void setPositionDesired(double value) { position_->set_value(value); }

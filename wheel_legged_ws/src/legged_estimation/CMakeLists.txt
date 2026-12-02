@@ -23,6 +23,7 @@ find_package(ocs2_legged_robot REQUIRED)
 add_library(${PROJECT_NAME}
   src/StateEstimateBase.cpp
   src/FromTopicEstimate.cpp
+  src/GroundTruthOdometry.cpp
   src/LinearKalmanFilter.cpp
   src/NormalizedContactDetector.cpp
   src/PointFootContactEstimator.cpp
@@ -56,4 +57,10 @@ install(DIRECTORY include/ DESTINATION include)
 ament_export_targets(export_${PROJECT_NAME} HAS_LIBRARY_TARGET)
 ament_export_dependencies(rclcpp rclcpp_lifecycle geometry_msgs nav_msgs realtime_tools tf2 tf2_geometry_msgs tf2_ros
                           legged_common ocs2_legged_robot)
+if(BUILD_TESTING)
+  find_package(ament_cmake_gtest REQUIRED)
+  ament_add_gtest(ground_truth_odometry_test test/GroundTruthOdometry_test.cpp)
+  target_link_libraries(ground_truth_odometry_test ${PROJECT_NAME})
+  ament_target_dependencies(ground_truth_odometry_test nav_msgs rclcpp realtime_tools)
+endif()
 ament_package()

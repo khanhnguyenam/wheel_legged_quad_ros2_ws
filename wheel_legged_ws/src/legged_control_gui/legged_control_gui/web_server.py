@@ -31,8 +31,8 @@ class RosWebBridge(Node):
         self.event_queue = event_queue
 
         self.declare_parameter("robot_name", "legged_robot")
-        self.declare_parameter("server_address", "0.0.0.0")
-        self.declare_parameter("server_port", 8080)
+        self.declare_parameter("server_address", "127.42.37.19")
+        self.declare_parameter("server_port", 49371)
         self.declare_parameter("max_linear_x", 0.3)
         self.declare_parameter("max_linear_y", 0.2)
         self.declare_parameter("max_angular_z", 0.2)

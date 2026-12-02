@@ -2,6 +2,8 @@
 
 #include "legged_gazebo/LeggedHWSim.h"
 
+#include <legged_common/hardware_interface/JointCommand.h>
+
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -429,8 +431,8 @@ hardware_interface::return_type LeggedHWSim::write(const rclcpp::Time& time,
     buffer.push_front({time, joint.positionCommand, joint.velocityCommand,
                        joint.kpCommand, joint.kdCommand, joint.effortCommand});
     const auto& command = buffer.back();
-    const double effort = command.kp * (command.position - joint.position) +
-                          command.kd * (command.velocity - joint.velocity) + command.effort;
+    const JointCommand jointCommand{command.position, command.velocity, command.kp, command.kd, command.effort};
+    const double effort = jointEffort(jointCommand, joint.position, joint.velocity);
     const double limitedEffort = std::isfinite(effort)
                                      ? std::clamp(effort, joint.effortMin, joint.effortMax)
                                      : 0.0;

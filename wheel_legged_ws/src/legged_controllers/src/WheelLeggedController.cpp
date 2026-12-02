@@ -3,6 +3,7 @@
 #include "legged_interface/msg/wbc_output.hpp"
 #include "legged_interface/msg/wheel_contact_probabilities.hpp"
 #include "legged_wbc/WholeBodyController.hpp"
+#include <legged_estimation/GroundTruthOdometry.h>
 
 #include <ament_index_cpp/get_package_share_directory.hpp>
 #include <geometry_msgs/msg/twist.hpp>
@@ -29,11 +30,6 @@ using Contact = legged_interface::msg::WheelContactProbabilities;
 using Output = legged_interface::msg::WbcOutput;
 using Clock = std::chrono::steady_clock;
 
-constexpr std::array<const char*, 16> kNames{
-    "FR_hip_joint", "FR_thigh_joint", "FR_calf_joint", "FR_foot_joint",
-    "FL_hip_joint", "FL_thigh_joint", "FL_calf_joint", "FL_foot_joint",
-    "RR_hip_joint", "RR_thigh_joint", "RR_calf_joint", "RR_foot_joint",
-    "RL_hip_joint", "RL_thigh_joint", "RL_calf_joint", "RL_foot_joint"};
 constexpr std::array<const char*, 4> kLegs{"right_front","left_front","right_rear","left_rear"};
 
 std::int64_t ns(const builtin_interfaces::msg::Time& t)
@@ -51,17 +47,45 @@ geometry_msgs::msg::Vector3 rosVector(const Vector3& v)
     return out;
 }
 
-class B2WGroundTruthWbc final : public rclcpp::Node {
+class WheelLeggedController final : public rclcpp::Node {
 public:
-    B2WGroundTruthWbc() : Node("b2w_ground_truth_wbc")
+    WheelLeggedController() : Node("b2w_ground_truth_wbc")
     {
+        rcl_interfaces::msg::ParameterDescriptor startup_only;
+        startup_only.read_only = true;
+        WheelLeggedModelNames model_names;
+        const auto names = declare_parameter<std::vector<std::string>>(
+            "robot.joint_names", {model_names.joints.begin(), model_names.joints.end()}, startup_only);
+        const auto frames = declare_parameter<std::vector<std::string>>(
+            "robot.wheel_frames", {model_names.wheel_frames.begin(), model_names.wheel_frames.end()}, startup_only);
+        const auto hip_positions = declare_parameter<std::vector<double>>(
+            "robot.hip_positions_m", {0.3285, -0.072, 0.0, 0.3285, 0.072, 0.0,
+                                      -0.3285, -0.072, 0.0, -0.3285, 0.072, 0.0}, startup_only);
+        const auto geometry_values = declare_parameter<std::vector<double>>(
+            "robot.geometry_m", {0.11973, 0.35, 0.35, 0.0, 0.0, 0.11}, startup_only);
+        const auto radii = declare_parameter<std::vector<double>>(
+            "robot.wheel_radius_m", {0.11371, 0.11402, 0.11371, 0.11402}, startup_only);
+        const auto offsets = declare_parameter<std::vector<double>>(
+            "robot.tread_offset_m", {-0.04262, 0.04319, -0.04262, 0.04319}, startup_only);
+        if (names.size() != model_names.joints.size() || frames.size() != kLegCount ||
+            hip_positions.size() != 3 * kLegCount || geometry_values.size() != 6 ||
+            radii.size() != kLegCount || offsets.size() != kLegCount) {
+            throw std::invalid_argument("Invalid wheel-legged robot configuration dimensions.");
+        }
+        std::copy(names.begin(), names.end(), model_names.joints.begin());
+        std::copy(frames.begin(), frames.end(), model_names.wheel_frames.begin());
+        joint_names_ = model_names.joints;
         WheelModelParameters geometry;
-        geometry.geometry = {0.11973, 0.35, 0.35, 0.0, 0.0, 0.11};
-        geometry.hip_B = {Vector3{0.3285, -0.072, 0.0}, Vector3{0.3285, 0.072, 0.0},
-                          Vector3{-0.3285, -0.072, 0.0}, Vector3{-0.3285, 0.072, 0.0}};
-        const auto path = ament_index_cpp::get_package_share_directory("b2w_description")
-            + "/urdf/b2w_description.urdf";
-        model_ = std::make_unique<PinocchioRobotModel>(path, geometry);
+        geometry.geometry = {geometry_values[0], geometry_values[1], geometry_values[2],
+                             geometry_values[3], geometry_values[4], geometry_values[5]};
+        for (std::size_t i = 0; i < kLegCount; ++i) {
+            geometry.hip_B[i] = {hip_positions[3 * i], hip_positions[3 * i + 1], hip_positions[3 * i + 2]};
+        }
+        auto path = declare_parameter("robot.urdf_path", std::string{}, startup_only);
+        if (path.empty()) {
+            path = ament_index_cpp::get_package_share_directory("b2w_description") + "/urdf/b2w_description.urdf";
+        }
+        model_ = std::make_unique<PinocchioRobotModel>(path, geometry, NumericalTolerances{}, model_names);
         WbcParameters params;
         const auto& limits = model_->jointLimits();
         params.joint_limits.assign(limits.begin(), limits.end());
@@ -73,13 +97,11 @@ public:
         friction_ = params.friction;
         declare_parameter("controller_enabled", true);
         declare_parameter("motion_enabled", true);
-        params.wheel_radius_m = {0.11371, 0.11402, 0.11371, 0.11402};
-        params.tread_offset_m = {-0.04262, 0.04319, -0.04262, 0.04319};
+        std::copy(radii.begin(), radii.end(), params.wheel_radius_m.begin());
+        std::copy(offsets.begin(), offsets.end(), params.tread_offset_m.begin());
         wbc_ = std::make_unique<WholeBodyController>(params, solver_);
         wheel_radius_ = params.wheel_radius_m;
         tread_offset_ = params.tread_offset_m;
-        rcl_interfaces::msg::ParameterDescriptor startup_only;
-        startup_only.read_only = true;
         yaw_rate_limit_ = declare_parameter("yaw_rate_limit", 0.30, startup_only);
         if (!std::isfinite(yaw_rate_limit_) || yaw_rate_limit_ <= 0.0) {
             throw std::invalid_argument("Invalid B2W yaw rate limit.");
@@ -123,7 +145,11 @@ public:
             base.acceleration = declare_parameter("cost.base.acceleration", base.acceleration, startup_only);
             base.velocity = declare_parameter("cost.base.velocity", base.velocity, startup_only);
             base.displacement = declare_parameter("cost.base.displacement", base.displacement, startup_only);
-            hybrid_ = std::make_unique<HybridLocomotion>(solver_, planning);
+            const double brake_preview = declare_parameter("wheel_legged.brake_footprint_preview", 0.0, startup_only);
+            if (!std::isfinite(brake_preview) || brake_preview < 0.0 || brake_preview > 1.0) {
+                throw std::invalid_argument("wheel_legged.brake_footprint_preview must be in [0, 1].");
+            }
+            hybrid_ = std::make_unique<HybridLocomotion>(solver_, planning, brake_preview);
             forward_input_limit_ = std::max({forward_input_limit_, planning.drive_speed_limit, planning.roll_speed_limit});
             yaw_rate_limit_ = std::max(yaw_rate_limit_, planning.drive_yaw_rate_limit);
         }
@@ -157,9 +183,7 @@ public:
         joints_sub_ = create_subscription<Joint>("/joint_states", qos, [this](Joint::SharedPtr msg) {
             joints_ = std::move(msg);
         });
-        odom_sub_ = create_subscription<Odom>("/b2w/controller_odometry", qos, [this](Odom::SharedPtr msg) {
-            odom_ = std::move(msg);
-        });
+        ground_truth_ = std::make_unique<legged::GroundTruthOdometry>(*this, "/b2w/controller_odometry", qos);
         contact_sub_ = create_subscription<Contact>("/wheel_contact_probabilities", qos,
             [this](Contact::SharedPtr msg) { contacts_ = std::move(msg); });
         terrain_sub_ = create_subscription<geometry_msgs::msg::PoseArray>("/b2w/terrain_contact_points", qos,
@@ -191,15 +215,15 @@ private:
     bool buildState(GeneralizedState& state) const
     {
         if (odom_->header.frame_id != "world"
-            || joints_->name.size() != kNames.size()
-            || joints_->position.size() != kNames.size()
-            || joints_->velocity.size() != kNames.size()) {
+            || joints_->name.size() != joint_names_.size()
+            || joints_->position.size() != joint_names_.size()
+            || joints_->velocity.size() != joint_names_.size()) {
             return false;
         }
         state.q_joint.resize(16);
         state.dq_joint.resize(16);
-        for (std::size_t i = 0; i < kNames.size(); ++i) {
-            const auto found = std::find(joints_->name.begin(), joints_->name.end(), kNames[i]);
+        for (std::size_t i = 0; i < joint_names_.size(); ++i) {
+            const auto found = std::find(joints_->name.begin(), joints_->name.end(), joint_names_[i]);
             if (found == joints_->name.end()) {
                 return false;
             }
@@ -207,24 +231,20 @@ private:
             state.q_joint(i) = joints_->position[index];
             state.dq_joint(i) = joints_->velocity[index];
         }
-        const auto& pose = odom_->pose.pose;
-        state.p_WB = {pose.position.x, pose.position.y, pose.position.z};
-        state.q_WB = Quaternion(pose.orientation.w, pose.orientation.x,
-                                 pose.orientation.y, pose.orientation.z);
-        if (!state.q_WB.coeffs().allFinite() || state.q_WB.norm() < 1e-9) {
+        legged::GroundTruthBaseState base;
+        if (!legged::decodeGroundTruthOdometry(*odom_, legged::GroundTruthTwistConvention::WorldVelocity, base)) {
             return false;
         }
-        state.q_WB.normalize();
-        // The Fortress actuator adapter publishes both twists in world axes.
-        const auto& twist = odom_->twist.twist;
-        state.v_WB = {twist.linear.x, twist.linear.y, twist.linear.z};
-        state.omega_B = state.q_WB.conjugate()
-            * Vector3{twist.angular.x, twist.angular.y, twist.angular.z};
+        state.p_WB = base.positionWorld;
+        state.q_WB = base.orientationWorldFromBody;
+        state.v_WB = base.linearVelocityWorld;
+        state.omega_B = state.q_WB.conjugate() * base.angularVelocityWorld;
         return static_cast<bool>(validate(state, NumericalTolerances{}));
     }
 
     void update()
     {
+        odom_ = ground_truth_->latest();
         if (!joints_ || !odom_ || !contacts_) {
             return;
         }
@@ -359,7 +379,7 @@ private:
             }
             Joint command;
             command.header.stamp = joints_->header.stamp;
-            command.name.assign(kNames.begin(), kNames.end());
+            command.name.assign(joint_names_.begin(), joint_names_.end());
             command.effort.assign(solved.torque.data(), solved.torque.data() + solved.torque.size());
             torque_pub_->publish(command);
         }
@@ -647,6 +667,7 @@ private:
     std::unique_ptr<PinocchioRobotModel> model_;
     std::unique_ptr<WholeBodyController> wbc_;
     std::unique_ptr<HybridLocomotion> hybrid_;
+    std::array<std::string, 16> joint_names_{};
     std::array<double, kLegCount> wheel_radius_{};
     std::array<double, kLegCount> tread_offset_{};
     SupportMask planned_support_{true, true, true, true};
@@ -654,7 +675,7 @@ private:
     Odom::SharedPtr odom_;
     Contact::SharedPtr contacts_;
     rclcpp::Subscription<Joint>::SharedPtr joints_sub_;
-    rclcpp::Subscription<Odom>::SharedPtr odom_sub_;
+    std::unique_ptr<legged::GroundTruthOdometry> ground_truth_;
     rclcpp::Subscription<Contact>::SharedPtr contact_sub_;
     rclcpp::Subscription<geometry_msgs::msg::Twist>::SharedPtr reference_sub_;
     rclcpp::Subscription<geometry_msgs::msg::Twist>::SharedPtr cmd_vel_sub_;
@@ -688,7 +709,7 @@ private:
 int main(int argc, char** argv)
 {
     rclcpp::init(argc, argv);
-    rclcpp::spin(std::make_shared<B2WGroundTruthWbc>());
+    rclcpp::spin(std::make_shared<WheelLeggedController>());
     rclcpp::shutdown();
     return 0;
 }

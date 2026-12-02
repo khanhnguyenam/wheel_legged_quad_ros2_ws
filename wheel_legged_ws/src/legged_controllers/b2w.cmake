@@ -1,11 +1,11 @@
 find_package(nav_msgs REQUIRED)
 find_package(sensor_msgs REQUIRED)
 find_package(rcl_interfaces REQUIRED)
-add_executable(b2w_ground_truth_wbc src/B2WGroundTruthWbc.cpp src/gait/HybridLocomotion.cpp)
+add_executable(b2w_ground_truth_wbc src/WheelLeggedController.cpp src/gait/HybridLocomotion.cpp)
 target_include_directories(b2w_ground_truth_wbc PRIVATE include)
 target_compile_features(b2w_ground_truth_wbc PRIVATE cxx_std_20)
 ament_target_dependencies(b2w_ground_truth_wbc ament_index_cpp geometry_msgs legged_common
-  legged_interface legged_wbc nav_msgs rclcpp rcl_interfaces sensor_msgs)
+  legged_estimation legged_interface legged_wbc nav_msgs rclcpp rcl_interfaces sensor_msgs)
 target_compile_options(b2w_ground_truth_wbc PRIVATE -Wall -Wextra -Wpedantic)
 if(WQL_WARNINGS_AS_ERRORS)
   target_compile_options(b2w_ground_truth_wbc PRIVATE -Werror)

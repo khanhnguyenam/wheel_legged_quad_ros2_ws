@@ -5,6 +5,7 @@
 #include <hardware_interface/types/hardware_interface_type_values.hpp>
 
 #include "legged_hw/LeggedHW.h"
+#include <legged_common/hardware_interface/JointCommand.h>
 
 namespace {
 
@@ -66,3 +67,10 @@ TEST(LeggedHW, exportsHybridJointAndSensorInterfaces) {
 }
 
 }  // namespace
+
+TEST(JointCommand, ComputesHybridAndTorqueOnlyEffort) {
+  const legged::JointCommand hybrid{1.0, 0.5, 20.0, 3.0, 2.0};
+  EXPECT_DOUBLE_EQ(legged::jointEffort(hybrid, 0.8, 0.1), 20.0 * (1.0 - 0.8) + 3.0 * (0.5 - 0.1) + 2.0);
+  const legged::JointCommand torqueOnly{0.0, 0.0, 0.0, 0.0, -7.0};
+  EXPECT_DOUBLE_EQ(legged::jointEffort(torqueOnly, 1.2, -3.0), -7.0);
+}

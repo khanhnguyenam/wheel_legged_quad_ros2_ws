@@ -13,22 +13,12 @@
 
 #include <array>
 #include <cmath>
+#include <set>
 #include <stdexcept>
 #include <string>
 
 namespace wql {
 namespace {
-
-constexpr std::array<const char*, 16> kJointNames{
-    "FR_hip_joint", "FR_thigh_joint", "FR_calf_joint", "FR_foot_joint",
-    "FL_hip_joint", "FL_thigh_joint", "FL_calf_joint", "FL_foot_joint",
-    "RR_hip_joint", "RR_thigh_joint", "RR_calf_joint", "RR_foot_joint",
-    "RL_hip_joint", "RL_thigh_joint", "RL_calf_joint", "RL_foot_joint"
-};
-
-constexpr std::array<const char*, 4> kWheelFrames{
-    "FR_foot", "FL_foot", "RR_foot", "RL_foot"
-};
 
 constexpr Eigen::Index kVelocityDimension = 22;
 
@@ -44,34 +34,41 @@ Quaternion rotationOf(const pinocchio::SE3& placement)
 PinocchioRobotModel::PinocchioRobotModel(
     const std::string& urdf_path,
     WheelModelParameters wheel_parameters,
-    NumericalTolerances tolerances)
+    NumericalTolerances tolerances,
+    const WheelLeggedModelNames& names)
     : RobotModel(static_cast<Eigen::Index>(kJointCount), tolerances),
-      wheel_parameters_(wheel_parameters)
+      wheel_parameters_(wheel_parameters), names_(names)
 {
     if (!wheel_parameters_.isValid()) {
         throw std::invalid_argument("Invalid wheel parameters for PinocchioRobotModel.");
     }
 
+    const std::set<std::string> unique_joints(names_.joints.begin(), names_.joints.end());
+    const std::set<std::string> unique_frames(names_.wheel_frames.begin(), names_.wheel_frames.end());
+    if (unique_joints.size() != names_.joints.size() || unique_joints.count("") ||
+        unique_frames.size() != names_.wheel_frames.size() || unique_frames.count("")) {
+        throw std::invalid_argument("Joint and wheel frame names must be nonempty and unique.");
+    }
     pinocchio::urdf::buildModel(urdf_path, pinocchio::JointModelFreeFlyer(), model_);
 
     if (model_.nv != kVelocityDimension) {
         throw std::runtime_error(
-            "B2W URDF must produce Pinocchio nv=22; got nv="
+            "Wheel-legged URDF must produce Pinocchio nv=22; got nv="
             + std::to_string(model_.nv));
     }
 
     for (std::size_t i = 0; i < joints_.size(); ++i) {
-        if (!model_.existJointName(kJointNames[i])) {
+        if (!model_.existJointName(names_.joints[i])) {
             throw std::runtime_error(
-                std::string("Missing B2W joint: ") + kJointNames[i]);
+                std::string("Missing robot joint: ") + names_.joints[i]);
         }
 
-        joints_[i] = model_.getJointId(kJointNames[i]);
+        joints_[i] = model_.getJointId(names_.joints[i]);
 
         if (model_.nvs[joints_[i]] != 1) {
             throw std::runtime_error(
                 std::string("Joint does not have one velocity DOF: ")
-                + kJointNames[i]);
+                + names_.joints[i]);
         }
         const auto joint = joints_[i];
         const auto iq = model_.idx_qs[joint];
@@ -81,21 +78,21 @@ PinocchioRobotModel::PinocchioRobotModel(
         if (model_.nqs[joint] == 1) {
             limits_[i].position = JointPositionLimits{model_.lowerPositionLimit(iq), model_.upperPositionLimit(iq)};
         } else if (model_.nqs[joint] != 2) {
-            throw std::runtime_error(std::string("Unsupported B2W position representation: ") + kJointNames[i]);
+            throw std::runtime_error(std::string("Unsupported joint position representation: ") + names_.joints[i]);
         }
         if (!limits_[i].valid()) {
-            throw std::runtime_error(std::string("Invalid URDF joint limits: ") + kJointNames[i]);
+            throw std::runtime_error(std::string("Invalid URDF joint limits: ") + names_.joints[i]);
         }
     }
 
     for (std::size_t leg = 0; leg < kLegCount; ++leg) {
-        if (!model_.existFrame(kWheelFrames[leg])) {
+        if (!model_.existFrame(names_.wheel_frames[leg])) {
             throw std::runtime_error(
-                std::string("Missing B2W wheel frame: ")
-                + kWheelFrames[leg]);
+                std::string("Missing wheel frame: ")
+                + names_.wheel_frames[leg]);
         }
 
-        wheel_frames_[leg] = model_.getFrameId(kWheelFrames[leg]);
+        wheel_frames_[leg] = model_.getFrameId(names_.wheel_frames[leg]);
 
         // The wheel frame rotates with wheel spin. Add another frame at the
         // same axle center, attached to the parent of the wheel-spin joint.
@@ -108,7 +105,7 @@ PinocchioRobotModel::PinocchioRobotModel(
 
         leg_fixed_frames_[leg] = model_.addFrame(
             pinocchio::Frame(
-                std::string(kWheelFrames[leg]) + "_leg_fixed",
+                std::string(names_.wheel_frames[leg]) + "_leg_fixed",
                 parent_joint,
                 placement_on_parent,
                 pinocchio::OP_FRAME));
@@ -155,7 +152,7 @@ RobotModelData PinocchioRobotModel::compute(const GeneralizedState& state) const
         } else {
             throw std::runtime_error(
                 std::string("Unexpected nq for joint ")
-                + kJointNames[i] + ": " + std::to_string(nq));
+                + names_.joints[i] + ": " + std::to_string(nq));
         }
 
         v(iv) = state.dq_joint(static_cast<Eigen::Index>(i));

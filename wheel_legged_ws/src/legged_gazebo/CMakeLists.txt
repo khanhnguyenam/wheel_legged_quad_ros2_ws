@@ -8,6 +8,7 @@ find_package(ament_cmake REQUIRED)
 find_package(angles REQUIRED)
 find_package(gz_ros2_control REQUIRED)
 find_package(hardware_interface REQUIRED)
+find_package(legged_common REQUIRED)
 find_package(ignition-msgs8 REQUIRED)
 find_package(ignition-transport11 REQUIRED)
 find_package(pluginlib REQUIRED)
@@ -29,7 +30,7 @@ target_include_directories(legged_hw_sim PUBLIC
   $<INSTALL_INTERFACE:include>)
 target_link_libraries(legged_hw_sim ${GZ_SIM} ignition-msgs8::core ignition-transport11::core)
 ament_target_dependencies(legged_hw_sim
-  angles gz_ros2_control hardware_interface pluginlib rclcpp rclcpp_lifecycle)
+  angles gz_ros2_control hardware_interface legged_common pluginlib rclcpp rclcpp_lifecycle)
 
 pluginlib_export_plugin_description_file(gz_ros2_control legged_hw_sim_plugins.xml)
 
@@ -42,7 +43,7 @@ install(DIRECTORY include/ DESTINATION include)
 install(DIRECTORY launch worlds DESTINATION share/${PROJECT_NAME})
 
 ament_export_targets(export_legged_hw_sim HAS_LIBRARY_TARGET)
-ament_export_dependencies(angles gz_ros2_control hardware_interface rclcpp rclcpp_lifecycle)
+ament_export_dependencies(angles gz_ros2_control hardware_interface legged_common rclcpp rclcpp_lifecycle)
 find_package(geometry_msgs REQUIRED)
 find_package(legged_interface REQUIRED)
 find_package(nav_msgs REQUIRED)
@@ -50,6 +51,6 @@ find_package(sensor_msgs REQUIRED)
 add_library(b2w_actuator_system SHARED src/B2WActuatorSystem.cpp)
 target_link_libraries(b2w_actuator_system ${GZ_SIM} ignition-msgs8::core
   legged_interface::legged_interface__rosidl_typesupport_cpp)
-ament_target_dependencies(b2w_actuator_system geometry_msgs nav_msgs rclcpp sensor_msgs)
+ament_target_dependencies(b2w_actuator_system geometry_msgs legged_common nav_msgs rclcpp sensor_msgs)
 install(TARGETS b2w_actuator_system LIBRARY DESTINATION lib)
 ament_package()

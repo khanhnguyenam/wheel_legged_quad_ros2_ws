@@ -28,11 +28,13 @@ struct HybridReference {
 
 class HybridLocomotion {
 public:
-    HybridLocomotion(const QPSolver& solver, const LocomotionParameters& parameters)
+    HybridLocomotion(const QPSolver& solver, const LocomotionParameters& parameters,
+                     double brake_footprint_preview = 0.0)
         : planner_(solver, parameters), drive_speed_limit_(parameters.drive_speed_limit),
           drive_yaw_rate_limit_(parameters.drive_yaw_rate_limit),
           wheel_legged_trot_transfer_s_(parameters.wheel_legged_trot_transfer_s),
-          wheel_legged_trot_swing_s_(parameters.wheel_legged_trot_swing_s) {}
+          wheel_legged_trot_swing_s_(parameters.wheel_legged_trot_swing_s),
+          brake_footprint_preview_(brake_footprint_preview) {}
 
     [[nodiscard]] HybridReference update(double time, const LocomotionState& state,
                                          const SupportMask& observed, PlanarCommand command, GaitPattern requested);
@@ -56,6 +58,7 @@ private:
     double drive_yaw_rate_limit_;
     double wheel_legged_trot_transfer_s_;
     double wheel_legged_trot_swing_s_;
+    double brake_footprint_preview_;
     std::optional<LocomotionPlan> plan_;
     HybridReference reference_;
     double start_time_{};

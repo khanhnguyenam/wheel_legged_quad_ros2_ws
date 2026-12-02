@@ -16,13 +16,13 @@ def generate_launch_description():
     controllers = Path(get_package_share_directory("legged_controllers"))
     defaults = {
         "gui": "true", "lidar": "true", "headless_rendering": "false", "wbc": "true",
-        "hybrid": "true", "gait": "wheel_legged_walk", "circular_tires": "true",
+        "hybrid": "true", "gait": "wheel_legged_walk", "circular_tires": "true", "ros2_control": "true",
         "world": str(description / "worlds" / "b2w_flat.world"),
         "locomotion_config": str(controllers / "config" / "b2w" / "locomotion.yaml"),
         "leg_kp": "1800.0", "leg_kd": "80.0", "wheel_kp": "35.0", "wheel_kd": "2.0",
     }
     simulator_arguments = ("gui", "lidar", "headless_rendering", "world", "circular_tires",
-                           "leg_kp", "leg_kd", "wheel_kp", "wheel_kd")
+                           "leg_kp", "leg_kd", "wheel_kp", "wheel_kd", "ros2_control")
     return LaunchDescription([
         *[DeclareLaunchArgument(name, default_value=value) for name, value in defaults.items()],
         IncludeLaunchDescription(

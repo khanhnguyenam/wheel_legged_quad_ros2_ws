@@ -12,11 +12,13 @@
   <depend>ament_index_cpp</depend>
   <depend>coal</depend>
   <depend>angles</depend>
+  <depend>eigen</depend>
   <depend>controller_interface</depend>
   <depend>geometry_msgs</depend>
   <depend>std_msgs</depend>
   <depend>hardware_interface</depend>
   <depend>pluginlib</depend>
+  <depend>realtime_tools</depend>
   <depend>rclcpp</depend>
   <depend>rclcpp_lifecycle</depend>
   <depend>tf2</depend>
@@ -42,6 +44,7 @@
   <depend>nav_msgs</depend>
   <depend>sensor_msgs</depend>
   <depend>rcl_interfaces</depend>
+  <test_depend>ament_cmake_gtest</test_depend>
   <export>
     <build_type>ament_cmake</build_type>
     <controller_interface plugin="${prefix}/legged_controllers_plugins.xml"/>
