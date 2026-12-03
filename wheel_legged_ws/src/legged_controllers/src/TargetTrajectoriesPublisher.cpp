@@ -1,6 +1,7 @@
 // Preserves the ROS 1 command-to-target mathematics while using ROS 2 topics and TF.
 
 #include "legged_controllers/TargetTrajectoriesPublisher.h"
+#include <legged_common/PlanarCommand.hpp>
 
 #include <algorithm>
 #include <cmath>
@@ -146,10 +147,12 @@ TargetTrajectoriesPublisher::TargetTrajectoriesPublisher(
           return;
         }
 
+        const wql::PlanarCommand reference{msg->linear.x, msg->angular.z, msg->linear.y};
+        if (!reference.isFinite()) return;
         vector_t requestedCommand = vector_t::Zero(4);
-        requestedCommand << std::clamp(msg->linear.x, -maxLinearX_, maxLinearX_),
-            std::clamp(msg->linear.y, -maxLinearY_, maxLinearY_), 0.0,
-            std::clamp(msg->angular.z, -maxAngularZ_, maxAngularZ_);
+        requestedCommand << std::clamp(reference.forward_mps, -maxLinearX_, maxLinearX_),
+            std::clamp(reference.lateral_mps, -maxLinearY_, maxLinearY_), 0.0,
+            std::clamp(reference.yaw_rad_s, -maxAngularZ_, maxAngularZ_);
 
         vector_t command;
         {

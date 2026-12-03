@@ -7,6 +7,7 @@ find_package(std_msgs REQUIRED)
 
 rosidl_generate_interfaces(${PROJECT_NAME}
   "msg/WheelContactProbabilities.msg"
+  "msg/ContactProbabilities.msg"
   "msg/WbcOutput.msg"
   DEPENDENCIES geometry_msgs std_msgs
 )

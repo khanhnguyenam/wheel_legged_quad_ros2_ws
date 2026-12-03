@@ -28,23 +28,23 @@
   ros_type_name: nav_msgs/msg/Odometry
   gz_type_name: ignition.msgs.Odometry
   direction: GZ_TO_ROS
-- ros_topic_name: /b2w/FR/contacts
-  gz_topic_name: /b2w/FR/contacts
+- ros_topic_name: /contacts/FR
+  gz_topic_name: /contacts/FR
   ros_type_name: ros_gz_interfaces/msg/Contacts
   gz_type_name: ignition.msgs.Contacts
   direction: GZ_TO_ROS
-- ros_topic_name: /b2w/FL/contacts
-  gz_topic_name: /b2w/FL/contacts
+- ros_topic_name: /contacts/FL
+  gz_topic_name: /contacts/FL
   ros_type_name: ros_gz_interfaces/msg/Contacts
   gz_type_name: ignition.msgs.Contacts
   direction: GZ_TO_ROS
-- ros_topic_name: /b2w/RR/contacts
-  gz_topic_name: /b2w/RR/contacts
+- ros_topic_name: /contacts/RR
+  gz_topic_name: /contacts/RR
   ros_type_name: ros_gz_interfaces/msg/Contacts
   gz_type_name: ignition.msgs.Contacts
   direction: GZ_TO_ROS
-- ros_topic_name: /b2w/RL/contacts
-  gz_topic_name: /b2w/RL/contacts
+- ros_topic_name: /contacts/RL
+  gz_topic_name: /contacts/RL
   ros_type_name: ros_gz_interfaces/msg/Contacts
   gz_type_name: ignition.msgs.Contacts
   direction: GZ_TO_ROS

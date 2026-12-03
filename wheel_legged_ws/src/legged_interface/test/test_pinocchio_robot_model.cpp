@@ -1,4 +1,5 @@
 #include "legged_interface/PinocchioRobotModel.hpp"
+#include "legged_interface/JointModelMapping.hpp"
 #include "legged_interface/SyntheticRobotModel.hpp"
 
 #include <gtest/gtest.h>
@@ -192,4 +193,22 @@ TEST(PinocchioRobotModelConfigurationTest, RenamedRobotKeepsDynamicsAndRejectsDu
     names.joints[1] = names.joints[0];
     EXPECT_THROW((wql::PinocchioRobotModel(path.string(), parameters, {}, names)), std::invalid_argument);
     std::filesystem::remove(path);
+}
+
+TEST(JointModelMapping, SupportsExplicitOrderAndRejectsInvalidNames) {
+    pinocchio::Model model;
+    pinocchio::urdf::buildModel(B2W_TEST_URDF, pinocchio::JointModelFreeFlyer(), model);
+    const std::array<std::string, 2> names{"FR_hip_joint", "FR_thigh_joint"};
+    const auto ids = legged::resolveJointIds(model, names.begin(), names.end(), true);
+    ASSERT_EQ(ids.size(), 2U);
+    EXPECT_LT(ids[0], ids[1]);
+    const std::array<std::string, 2> reversed{names[1], names[0]};
+    EXPECT_THROW((legged::resolveJointIds(model, reversed.begin(), reversed.end(), true)), std::invalid_argument);
+    const auto mapped = legged::resolveJointIds(model, reversed.begin(), reversed.end(), false);
+    EXPECT_EQ(mapped[0], ids[1]);
+    EXPECT_EQ(mapped[1], ids[0]);
+    const std::array<std::string, 2> duplicate{names[0], names[0]};
+    EXPECT_THROW((legged::resolveJointIds(model, duplicate.begin(), duplicate.end(), false)), std::invalid_argument);
+    const std::array<std::string, 1> missing{"absent_joint"};
+    EXPECT_THROW((legged::resolveJointIds(model, missing.begin(), missing.end(), false)), std::invalid_argument);
 }

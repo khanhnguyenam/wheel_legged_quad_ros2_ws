@@ -1,4 +1,4 @@
-b2w_ground_truth_wbc:
+wheel_legged_wbc:
   ros__parameters:
     drive_speed_limit: 0.50
     drive_yaw_rate_limit: 0.25

@@ -26,7 +26,7 @@ Dùng `gui:=false` để tắt cửa sổ Gazebo trong phiên desktop. Trên má
 | `/scan` | `LaserScan` với 720 mẫu ngang |
 | `/pointcloud` | `PointCloud2` 720 × 16, 10 Hz theo thời gian mô phỏng, frame `lidar_scan` |
 | `/ground_truth/state` | Pose và twist mô phỏng |
-| `/b2w/{FR,FL,RR,RL}/contacts` | Tiếp xúc mô phỏng theo từng bánh |
+| `/contacts/{FR,FL,RR,RL}` | Tiếp xúc mô phỏng theo từng bánh |
 
 Đặt Fixed Frame của RViz thành `base_link` rồi thêm `PointCloud2` với topic `/pointcloud`. World mặc định có một vật chuẩn trước robot để quan sát LiDAR. LiDAR dùng cấu hình 360° × 30°, tầm 0,15–40 m.
 

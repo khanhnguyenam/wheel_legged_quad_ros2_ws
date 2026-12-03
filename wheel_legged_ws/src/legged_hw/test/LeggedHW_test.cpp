@@ -6,6 +6,8 @@
 
 #include "legged_hw/LeggedHW.h"
 #include <legged_common/hardware_interface/JointCommand.h>
+#include <legged_common/LegOrder.hpp>
+#include <legged_common/PlanarCommand.hpp>
 
 namespace {
 
@@ -73,4 +75,25 @@ TEST(JointCommand, ComputesHybridAndTorqueOnlyEffort) {
   EXPECT_DOUBLE_EQ(legged::jointEffort(hybrid, 0.8, 0.1), 20.0 * (1.0 - 0.8) + 3.0 * (0.5 - 0.1) + 2.0);
   const legged::JointCommand torqueOnly{0.0, 0.0, 0.0, 0.0, -7.0};
   EXPECT_DOUBLE_EQ(legged::jointEffort(torqueOnly, 1.2, -3.0), -7.0);
+}
+
+TEST(LegOrder, ContactModesRoundTripAcrossAllSupportCombinations) {
+  for (unsigned mode = 0; mode < 16; ++mode) {
+    const std::array<bool, 4> ocs2{bool(mode & 8), bool(mode & 4), bool(mode & 2), bool(mode & 1)};
+    const auto canonical = wql::contactsFromOcs2(ocs2);
+    EXPECT_EQ(wql::contactsToOcs2(canonical), ocs2);
+    EXPECT_EQ(canonical[0], ocs2[1]);
+    EXPECT_EQ(canonical[1], ocs2[0]);
+    EXPECT_EQ(canonical[2], ocs2[3]);
+    EXPECT_EQ(canonical[3], ocs2[2]);
+  }
+}
+
+TEST(PlanarCommand, PreservesBodyAxesAndRejectsNonfiniteValues) {
+  const wql::PlanarCommand command{.5, .2, -.1};
+  EXPECT_TRUE(command.isFinite());
+  EXPECT_DOUBLE_EQ(command.forward_mps, .5);
+  EXPECT_DOUBLE_EQ(command.lateral_mps, -.1);
+  EXPECT_DOUBLE_EQ(command.yaw_rad_s, .2);
+  EXPECT_FALSE((wql::PlanarCommand{0., 0., std::numeric_limits<double>::quiet_NaN()}).isFinite());
 }

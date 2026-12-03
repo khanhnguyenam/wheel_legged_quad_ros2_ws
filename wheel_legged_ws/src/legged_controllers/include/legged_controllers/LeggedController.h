@@ -24,6 +24,7 @@
 #include <legged_estimation/StateEstimateBase.h>
 #include <legged_estimation/PointFootContactEstimator.h>
 #include <legged_interface/LeggedInterface.h>
+#include <legged_interface/msg/contact_probabilities.hpp>
 #include <legged_wbc/WbcBase.h>
 
 #include "legged_controllers/SafetyChecker.h"
@@ -88,6 +89,8 @@ class LeggedController : public controller_interface::ControllerInterface {
 
  private:
   std::unique_ptr<PointFootContactEstimator> pointFootContact_;
+  std::shared_ptr<realtime_tools::RealtimePublisher<legged_interface::msg::ContactProbabilities>> contactPublisher_;
+  std::int64_t lastContactPublishStamp_{0};
   std::vector<const hardware_interface::LoanedStateInterface*> appliedEffortHandles_;
   bool applyEstimatedContacts_ = false;
   std::shared_ptr<realtime_tools::RealtimePublisher<std_msgs::msg::Float64MultiArray>> contactDiagnostics_;

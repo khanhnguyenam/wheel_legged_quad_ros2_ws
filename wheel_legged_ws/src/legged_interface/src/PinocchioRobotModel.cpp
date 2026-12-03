@@ -1,4 +1,5 @@
 #include "legged_interface/PinocchioRobotModel.hpp"
+#include "legged_interface/JointModelMapping.hpp"
 
 #include <pinocchio/algorithm/center-of-mass.hpp>
 #include <pinocchio/algorithm/crba.hpp>
@@ -43,11 +44,9 @@ PinocchioRobotModel::PinocchioRobotModel(
         throw std::invalid_argument("Invalid wheel parameters for PinocchioRobotModel.");
     }
 
-    const std::set<std::string> unique_joints(names_.joints.begin(), names_.joints.end());
     const std::set<std::string> unique_frames(names_.wheel_frames.begin(), names_.wheel_frames.end());
-    if (unique_joints.size() != names_.joints.size() || unique_joints.count("") ||
-        unique_frames.size() != names_.wheel_frames.size() || unique_frames.count("")) {
-        throw std::invalid_argument("Joint and wheel frame names must be nonempty and unique.");
+    if (unique_frames.size() != names_.wheel_frames.size() || unique_frames.count("")) {
+        throw std::invalid_argument("Wheel frame names must be nonempty and unique.");
     }
     pinocchio::urdf::buildModel(urdf_path, pinocchio::JointModelFreeFlyer(), model_);
 
@@ -57,19 +56,9 @@ PinocchioRobotModel::PinocchioRobotModel(
             + std::to_string(model_.nv));
     }
 
+    const auto joint_ids = legged::resolveJointIds(model_, names_.joints.begin(), names_.joints.end(), false);
+    std::copy(joint_ids.begin(), joint_ids.end(), joints_.begin());
     for (std::size_t i = 0; i < joints_.size(); ++i) {
-        if (!model_.existJointName(names_.joints[i])) {
-            throw std::runtime_error(
-                std::string("Missing robot joint: ") + names_.joints[i]);
-        }
-
-        joints_[i] = model_.getJointId(names_.joints[i]);
-
-        if (model_.nvs[joints_[i]] != 1) {
-            throw std::runtime_error(
-                std::string("Joint does not have one velocity DOF: ")
-                + names_.joints[i]);
-        }
         const auto joint = joints_[i];
         const auto iq = model_.idx_qs[joint];
         const auto iv = model_.idx_vs[joint];

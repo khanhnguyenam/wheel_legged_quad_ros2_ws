@@ -145,7 +145,7 @@ vector_t KalmanFilterEstimate::update(const rclcpp::Time& time, const rclcpp::Du
   odom.header.stamp = time;
   odom.header.frame_id = "odom";
   odom.child_frame_id = "base";
-  publishMsgs(odom);
+  publishKalmanOdometry(odom);
 
   return rbdState_;
 }
@@ -208,12 +208,24 @@ void KalmanFilterEstimate::updateFromTopic() {
   auto odom = getOdomMsg();
   odom.header = msg->header;
   odom.child_frame_id = "base";
-  publishMsgs(odom);
+  publishKalmanOdometry(odom);
 }
 
 void KalmanFilterEstimate::callback(const nav_msgs::msg::Odometry::SharedPtr msg) {
   buffer_.writeFromNonRT(*msg);
   topicUpdated_ = true;
+}
+
+void KalmanFilterEstimate::publishKalmanOdometry(const nav_msgs::msg::Odometry& legacy) {
+  auto canonical = legacy;
+  // The filter covariance is stored in odom axes; its published twist is in
+  // base axes. This is the conditional velocity covariance for fixed attitude.
+  const matrix3_t bodyFromWorld = getRotationMatrixFromZyxEulerAngles(quatToZyx(quat_)).transpose();
+  const matrix3_t covariance = bodyFromWorld * p_.block<3, 3>(3, 3) * bodyFromWorld.transpose();
+  for (int i = 0; i < 3; ++i) {
+    for (int j = 0; j < 3; ++j) canonical.twist.covariance[i * 6 + j] = covariance(i, j);
+  }
+  publishMsgs(legacy, &canonical);
 }
 
 nav_msgs::msg::Odometry KalmanFilterEstimate::getOdomMsg() {

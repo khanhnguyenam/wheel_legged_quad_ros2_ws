@@ -4,6 +4,8 @@
 #include <pinocchio/fwd.hpp>  // forward declarations must be included first.
 
 #include "legged_wbc/WbcBase.h"
+#include <legged_common/ContactFriction.hpp>
+#include <legged_common/TorqueBounds.hpp>
 
 #include <ocs2_centroidal_model/AccessHelperFunctions.h>
 #include <ocs2_centroidal_model/ModelHelperFunctions.h>
@@ -108,18 +110,15 @@ Task WbcBase::formulateFloatingBaseEomTask() {
 }
 
 Task WbcBase::formulateTorqueLimitsTask() {
-  matrix_t d(2 * info_.actuatedDofNum, numDecisionVars_);
-  d.setZero();
-  matrix_t i = matrix_t::Identity(info_.actuatedDofNum, info_.actuatedDofNum);
-  d.block(0, info_.generalizedCoordinatesNum + 3 * info_.numThreeDofContacts, info_.actuatedDofNum, info_.actuatedDofNum) = i;
-  d.block(info_.actuatedDofNum, info_.generalizedCoordinatesNum + 3 * info_.numThreeDofContacts, info_.actuatedDofNum,
-          info_.actuatedDofNum) = -i;
-  vector_t f(2 * info_.actuatedDofNum);
-  for (size_t l = 0; l < 2 * info_.actuatedDofNum / 3; ++l) {
-    f.segment<3>(3 * l) = torqueLimits_;
-  }
-
-  return {matrix_t(), vector_t(), d, f};
+  matrix_t torqueMap = matrix_t::Zero(info_.actuatedDofNum, numDecisionVars_);
+  torqueMap.block(0, info_.generalizedCoordinatesNum + 3 * info_.numThreeDofContacts,
+                  info_.actuatedDofNum, info_.actuatedDofNum).setIdentity();
+  vector_t limits(info_.actuatedDofNum);
+  for (size_t l = 0; l < info_.actuatedDofNum / 3; ++l) limits.segment<3>(3 * l) = torqueLimits_;
+  matrix_t rows(2 * info_.actuatedDofNum, numDecisionVars_);
+  vector_t upper(2 * info_.actuatedDofNum);
+  writeTorqueBounds(torqueMap, vector_t::Zero(info_.actuatedDofNum), limits, rows, upper);
+  return {matrix_t(), vector_t(), rows, upper};
 }
 
 Task WbcBase::formulateNoContactMotionTask() {
@@ -151,12 +150,7 @@ Task WbcBase::formulateFrictionConeTask() {
   vector_t b(a.rows());
   b.setZero();
 
-  matrix_t frictionPyramic(5, 3);  // clang-format off
-  frictionPyramic << 0, 0, -1,
-                     1, 0, -frictionCoeff_,
-                    -1, 0, -frictionCoeff_,
-                     0, 1, -frictionCoeff_,
-                     0,-1, -frictionCoeff_;  // clang-format on
+  const auto frictionPyramic = frictionPyramid(frictionCoeff_, FrictionRowOrder::NormalFirst);
 
   matrix_t d(5 * numContacts_ + 3 * (info_.numThreeDofContacts - numContacts_), numDecisionVars_);
   d.setZero();

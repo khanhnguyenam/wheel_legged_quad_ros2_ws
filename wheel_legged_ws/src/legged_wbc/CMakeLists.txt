@@ -12,6 +12,7 @@ find_package(Boost REQUIRED COMPONENTS filesystem log log_setup system)
 find_package(Eigen3 3.3 REQUIRED NO_MODULE)
 find_package(pinocchio REQUIRED)
 find_package(ocs2_legged_robot REQUIRED)
+find_package(legged_common REQUIRED)
 find_package(qpoases_catkin REQUIRED)
 
 add_library(${PROJECT_NAME}
@@ -25,7 +26,7 @@ target_include_directories(${PROJECT_NAME} PUBLIC
   $<INSTALL_INTERFACE:include>
 )
 target_include_directories(${PROJECT_NAME} PRIVATE ${pinocchio_INCLUDE_DIRS})
-ament_target_dependencies(${PROJECT_NAME} ocs2_legged_robot qpoases_catkin)
+ament_target_dependencies(${PROJECT_NAME} legged_common ocs2_legged_robot qpoases_catkin)
 
 if(BUILD_TESTING)
   ament_add_gtest(legged_wbc_test test/HoQp_test.cpp)

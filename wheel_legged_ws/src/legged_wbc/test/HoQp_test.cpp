@@ -2,6 +2,12 @@
 // Created by qiayuan on 2022/6/29.
 //
 #include <gtest/gtest.h>
+#include <legged_common/ContactFriction.hpp>
+#include <legged_common/LegOrder.hpp>
+#include <legged_common/TorqueBounds.hpp>
+#include <ocs2_legged_robot/gait/MotionPhaseDefinition.h>
+
+#include <cmath>
 
 #include <limits>
 #include <stdexcept>
@@ -72,4 +78,38 @@ TEST(HoQP, rejectsNonFiniteProblemData) {
   Task task(a, b, matrix_t::Zero(0, 1), vector_t::Zero(0));
 
   EXPECT_THROW(HoQp problem(task), std::runtime_error);
+}
+
+TEST(ContactFriction, PreservesEachExistingPyramidAndRowOrder) {
+  const auto leg = legged::frictionPyramid(.6, legged::FrictionRowOrder::NormalFirst);
+  Eigen::Matrix<double,5,3> expected;
+  expected << 0,0,-1, 1,0,-.6, -1,0,-.6, 0,1,-.6, 0,-1,-.6;
+  EXPECT_TRUE(leg.isApprox(expected, 0.));
+  const auto wheel = legged::frictionPyramid(.6/std::sqrt(2.), legged::FrictionRowOrder::NormalLast);
+  EXPECT_TRUE(wheel.row(4).isApprox(expected.row(0), 0.));
+  EXPECT_NEAR(wheel(0,2), -.6/std::sqrt(2.), 1e-15);
+}
+
+TEST(LegOrder, MatchesAllOcs2ContactModes) {
+  for (std::size_t mode = 0; mode < 16; ++mode) {
+    const auto ocs2 = ocs2::legged_robot::modeNumber2StanceLeg(mode);
+    const auto canonical = wql::contactsFromOcs2(ocs2);
+    EXPECT_EQ(ocs2::legged_robot::stanceLeg2ModeNumber(wql::contactsToOcs2(canonical)), mode);
+    EXPECT_EQ(canonical[0], ocs2[1]);
+    EXPECT_EQ(canonical[1], ocs2[0]);
+    EXPECT_EQ(canonical[2], ocs2[3]);
+    EXPECT_EQ(canonical[3], ocs2[2]);
+  }
+}
+
+TEST(TorqueBounds, HandlesMappedEffortAndNonzeroBias) {
+  Eigen::MatrixXd map(2, 2); map << 1., 2., -.5, 1.;
+  Eigen::VectorXd bias(2); bias << .3, -.4;
+  Eigen::VectorXd limit(2); limit << 3., 2.;
+  Eigen::MatrixXd rows(4, 2); Eigen::VectorXd upper(4);
+  legged::writeTorqueBounds(map, bias, limit, rows, upper);
+  EXPECT_TRUE(rows.topRows(2).isApprox(map));
+  EXPECT_TRUE(rows.bottomRows(2).isApprox(-map));
+  Eigen::VectorXd expected(4); expected << 2.7, 2.4, 3.3, 1.6;
+  EXPECT_TRUE(upper.isApprox(expected));
 }

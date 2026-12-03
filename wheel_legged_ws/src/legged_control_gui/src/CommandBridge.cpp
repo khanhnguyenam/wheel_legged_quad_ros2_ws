@@ -136,7 +136,7 @@ private:
       rclcpp::QoS(1).reliable());
 
     if (robotType_ == "b2w") {
-      parameterClient_ = std::make_shared<rclcpp::AsyncParametersClient>(this, "/b2w_ground_truth_wbc");
+      parameterClient_ = std::make_shared<rclcpp::AsyncParametersClient>(this, "/wheel_legged_wbc");
     }
 
     const auto statusQos = rclcpp::QoS(1).reliable().transient_local();

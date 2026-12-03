@@ -90,7 +90,7 @@ def generate_launch_description():
         PythonExpression(["'", LaunchConfiguration("contact_source"), ".yaml'"]),
     ])
     common_spawner_arguments = [
-        "joint_state_broadcaster", "--controller-manager", "/controller_manager", "--inactive",
+        "joint_state_broadcaster", "state_joint_broadcaster", "--controller-manager", "/controller_manager", "--inactive",
         "--controller-manager-timeout", "300", "--service-call-timeout", "300",
         "--param-file", controller_parameters, "--param-file", contact_parameters,
     ]
@@ -110,7 +110,7 @@ def generate_launch_description():
             cmd=[
                 "ros2", "service", "call", "/controller_manager/switch_controller",
                 "controller_manager_msgs/srv/SwitchController",
-                "{activate_controllers: [joint_state_broadcaster, " + controller_name + "], "
+                "{activate_controllers: [joint_state_broadcaster, state_joint_broadcaster, " + controller_name + "], "
                 "deactivate_controllers: [], strictness: 2, activate_asap: true, "
                 "timeout: {sec: 10, nanosec: 0}}",
             ],

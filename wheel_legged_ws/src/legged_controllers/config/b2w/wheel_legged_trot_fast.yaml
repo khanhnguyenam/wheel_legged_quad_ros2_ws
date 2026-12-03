@@ -1,4 +1,4 @@
-b2w_ground_truth_wbc:
+wheel_legged_wbc:
   ros__parameters:
     wheel_legged.trot_transfer_s: 0.42
     wheel_legged.trot_swing_s: 0.30

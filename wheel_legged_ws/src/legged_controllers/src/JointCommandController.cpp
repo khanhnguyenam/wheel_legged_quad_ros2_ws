@@ -6,6 +6,7 @@
 #include <sensor_msgs/msg/joint_state.hpp>
 
 #include "legged_controllers/EffortCommandValidation.h"
+#include "legged_controllers/JointStateSnapshot.h"
 #include <legged_common/hardware_interface/HybridJointInterface.h>
 
 #include <algorithm>
@@ -13,11 +14,16 @@
 #include <cmath>
 #include <cstdint>
 #include <memory>
+#include <functional>
+#include <thread>
 #include <set>
 #include <string>
 #include <vector>
 
 namespace legged {
+rclcpp::Node::SharedPtr makeWheelLeggedWbcNode(
+    const rclcpp::NodeOptions&, std::function<void(const sensor_msgs::msg::JointState&)>,
+    std::shared_ptr<JointStateSnapshot>);
 
 // Receives named feedforward torques and forwards hybrid commands to any
 // ros2_control hardware exposing position, velocity, kp, kd and effort.
@@ -28,6 +34,8 @@ class JointCommandController final : public controller_interface::ControllerInte
     std::vector<double> effort;
   };
  public:
+  ~JointCommandController() override { stopWbc(); }
+
   controller_interface::CallbackReturn on_init() override {
     try {
       auto_declare<std::vector<std::string>>("joints", {});
@@ -37,6 +45,11 @@ class JointCommandController final : public controller_interface::ControllerInte
       auto_declare<std::string>("command_topic", "~/command");
       auto_declare<double>("command_timeout", 0.05);
       auto_declare<double>("handover_duration", 0.2);
+      auto_declare<bool>("internal_wbc", false);
+      auto_declare<std::string>("wbc_config", "");
+      auto_declare<std::string>("wbc_gait", "wheel_legged_walk");
+      auto_declare<bool>("wbc_hybrid", true);
+      auto_declare<bool>("wbc_enabled", true);
     } catch (const std::exception& e) {
       RCLCPP_ERROR(get_node()->get_logger(), "Could not declare joint command parameters: %s", e.what());
       return controller_interface::CallbackReturn::ERROR;
@@ -72,15 +85,41 @@ class JointCommandController final : public controller_interface::ControllerInte
       }
     }
     hold_.assign(count, 0.);
-    subscription_ = get_node()->create_subscription<sensor_msgs::msg::JointState>(
-        topic, rclcpp::SensorDataQoS(), [this](const sensor_msgs::msg::JointState& msg) {
-          if (!active_.load(std::memory_order_acquire)) return;
-          Command command;
-          if (!mapEffortCommand(msg, joints_, limits_, command.effort)) return;
-          command.stamp_ns = rclcpp::Time(msg.header.stamp).nanoseconds();
-          command.sequence = ++received_sequence_;
-          buffer_.writeFromNonRT(command);
-        });
+    auto accept = [this](const sensor_msgs::msg::JointState& msg) {
+      if (!active_.load(std::memory_order_acquire)) return;
+      Command command;
+      if (!mapEffortCommand(msg, joints_, limits_, command.effort)) return;
+      command.stamp_ns = rclcpp::Time(msg.header.stamp).nanoseconds();
+      command.sequence = ++received_sequence_;
+      buffer_.writeFromNonRT(command);
+    };
+    if (get_node()->get_parameter("internal_wbc").as_bool()) {
+      try {
+        if (joints_.size() != JointStateSnapshot::kJointCount) {
+          throw std::invalid_argument("Wheel-legged WBC requires 16 configured joints");
+        }
+        joint_snapshot_ = std::make_shared<JointStateSnapshot>(joints_);
+        rclcpp::NodeOptions options;
+        const auto config = get_node()->get_parameter("wbc_config").as_string();
+        if (!config.empty()) options.arguments({"--ros-args", "--params-file", config});
+        options.parameter_overrides({
+          rclcpp::Parameter("use_sim_time", get_node()->get_parameter("use_sim_time").as_bool()),
+          rclcpp::Parameter("hybrid", get_node()->get_parameter("wbc_hybrid").as_bool()),
+          rclcpp::Parameter("gait", get_node()->get_parameter("wbc_gait").as_string()),
+          rclcpp::Parameter("controller_enabled", get_node()->get_parameter("wbc_enabled").as_bool())});
+        wbc_node_ = makeWheelLeggedWbcNode(options, std::move(accept), joint_snapshot_);
+        wbc_executor_ = std::make_shared<rclcpp::executors::SingleThreadedExecutor>();
+        wbc_executor_->add_node(wbc_node_);
+        wbc_thread_ = std::thread([this] { wbc_executor_->spin(); });
+      } catch (const std::exception& e) {
+        RCLCPP_ERROR(get_node()->get_logger(), "Failed to configure wheel-legged WBC: %s", e.what());
+        stopWbc();
+        return controller_interface::CallbackReturn::ERROR;
+      }
+    } else {
+      subscription_ = get_node()->create_subscription<sensor_msgs::msg::JointState>(
+          topic, rclcpp::SensorDataQoS(), std::move(accept));
+    }
     return controller_interface::CallbackReturn::SUCCESS;
   }
 
@@ -124,6 +163,7 @@ class JointCommandController final : public controller_interface::ControllerInte
       if (!std::isfinite(hold_[i])) return controller_interface::CallbackReturn::ERROR;
     }
     buffer_.writeFromNonRT(Command{});
+    if (joint_snapshot_) joint_snapshot_->invalidate();
     last_clock_ = -1; last_stamp_ = -1; handover_start_ = -1;
     minimum_sequence_ = received_sequence_.load();
     active_.store(true, std::memory_order_release);
@@ -132,6 +172,7 @@ class JointCommandController final : public controller_interface::ControllerInte
 
   controller_interface::CallbackReturn on_deactivate(const rclcpp_lifecycle::State&) override {
     active_.store(false, std::memory_order_release);
+    if (joint_snapshot_) joint_snapshot_->invalidate();
     for (auto& handle : handles_) handle.setCommand(JointCommand{});
     return controller_interface::CallbackReturn::SUCCESS;
   }
@@ -161,9 +202,19 @@ class JointCommandController final : public controller_interface::ControllerInte
       const double q = state_interfaces_[state_index_[2*i]].get_value();
       const double dq = state_interfaces_[state_index_[2*i+1]].get_value();
       if (!std::isfinite(q) || !std::isfinite(dq) || !std::isfinite(hold_[i])) {
+        if (joint_snapshot_) joint_snapshot_->invalidate();
         for (auto& handle : handles_) handle.setCommand(JointCommand{});
         return controller_interface::return_type::ERROR;
       }
+    }
+    if (joint_snapshot_) {
+      JointStateSnapshot::Sample sample;
+      sample.stamp_ns = now;
+      for (std::size_t i = 0; i < joints_.size(); ++i) {
+        sample.position[i] = state_interfaces_[state_index_[2*i]].get_value();
+        sample.velocity[i] = state_interfaces_[state_index_[2*i+1]].get_value();
+      }
+      joint_snapshot_->publish(sample);
     }
     for (std::size_t i = 0; i < joints_.size(); ++i) {
       handles_[i].setCommand(JointCommand{hold_[i], 0., (1. - blend) * kp_[i],
@@ -171,7 +222,24 @@ class JointCommandController final : public controller_interface::ControllerInte
     }
     return controller_interface::return_type::OK;
   }
+  controller_interface::CallbackReturn on_cleanup(const rclcpp_lifecycle::State&) override {
+    active_.store(false, std::memory_order_release);
+    stopWbc();
+    subscription_.reset();
+    return controller_interface::CallbackReturn::SUCCESS;
+  }
  private:
+  void stopWbc() {
+    if (wbc_executor_) wbc_executor_->cancel();
+    if (wbc_thread_.joinable()) wbc_thread_.join();
+    wbc_executor_.reset();
+    wbc_node_.reset();
+    joint_snapshot_.reset();
+  }
+  std::shared_ptr<JointStateSnapshot> joint_snapshot_;
+  rclcpp::Node::SharedPtr wbc_node_;
+  std::shared_ptr<rclcpp::executors::SingleThreadedExecutor> wbc_executor_;
+  std::thread wbc_thread_;
   std::vector<std::string> joints_;
   std::vector<double> limits_, kp_, kd_, hold_;
   std::vector<std::size_t> command_index_, state_index_;

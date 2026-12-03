@@ -18,6 +18,8 @@ StateEstimateBase::StateEstimateBase(rclcpp_lifecycle::LifecycleNode::SharedPtr 
       rbdState_(vector_t ::Zero(2 * info_.generalizedCoordinatesNum)) {
   odomPub_ = std::make_shared<realtime_tools::RealtimePublisher<nav_msgs::msg::Odometry>>(
       node_->create_publisher<nav_msgs::msg::Odometry>("odom", rclcpp::QoS(10)));
+  canonicalOdomPub_ = std::make_shared<realtime_tools::RealtimePublisher<nav_msgs::msg::Odometry>>(
+      node_->create_publisher<nav_msgs::msg::Odometry>("state/odometry", rclcpp::QoS(10)));
   posePub_ = std::make_shared<realtime_tools::RealtimePublisher<geometry_msgs::msg::PoseWithCovarianceStamped>>(
       node_->create_publisher<geometry_msgs::msg::PoseWithCovarianceStamped>("pose", rclcpp::QoS(10)));
 }
@@ -53,14 +55,19 @@ void StateEstimateBase::updateLinear(const vector_t& pos, const vector_t& linear
   rbdState_.segment<3>(info_.generalizedCoordinatesNum + 3) = linearVel;
 }
 
-void StateEstimateBase::publishMsgs(const nav_msgs::msg::Odometry& odom) {
+void StateEstimateBase::publishMsgs(const nav_msgs::msg::Odometry& odom,
+                                    const nav_msgs::msg::Odometry* canonical) {
   const rclcpp::Time time(odom.header.stamp);
   scalar_t publishRate = 200;
   if (lastPub_ + rclcpp::Duration::from_seconds(1. / publishRate) < time) {
     lastPub_ = time;
     if (odomPub_->trylock()) {
-      odomPub_->msg_ = odom;
+      odomPub_->msg_ = canonical ? *canonical : odom;
       odomPub_->unlockAndPublish();
+    }
+    if (canonicalOdomPub_->trylock()) {
+      canonicalOdomPub_->msg_ = canonical ? *canonical : odom;
+      canonicalOdomPub_->unlockAndPublish();
     }
     if (posePub_->trylock()) {
       posePub_->msg_.header = odom.header;

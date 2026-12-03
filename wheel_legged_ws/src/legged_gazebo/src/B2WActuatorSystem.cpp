@@ -13,7 +13,7 @@
 #include <legged_common/hardware_interface/JointCommand.h>
 
 #include <geometry_msgs/msg/pose_array.hpp>
-#include <legged_interface/msg/wheel_contact_probabilities.hpp>
+#include <legged_interface/msg/contact_probabilities.hpp>
 #include <nav_msgs/msg/odometry.hpp>
 #include <rclcpp/rclcpp.hpp>
 #include <sensor_msgs/msg/joint_state.hpp>
@@ -34,7 +34,7 @@ namespace legged_gazebo {
 namespace sim = gz::sim;
 namespace comp = sim::components;
 using JointState = sensor_msgs::msg::JointState;
-using Contacts = legged_interface::msg::WheelContactProbabilities;
+using Contacts = legged_interface::msg::ContactProbabilities;
 using PoseArray = geometry_msgs::msg::PoseArray;
 using Odometry = nav_msgs::msg::Odometry;
 
@@ -113,11 +113,11 @@ class B2WActuatorSystem final : public sim::System, public sim::ISystemConfigure
                                            rclcpp::NodeOptions().context(context_));
     const auto qos = rclcpp::SensorDataQoS();
     if (actuate_) jointPub_ = node_->create_publisher<JointState>("/joint_states", qos);
-    contactPub_ = node_->create_publisher<Contacts>("/wheel_contact_probabilities", qos);
-    terrainPub_ = node_->create_publisher<PoseArray>("/b2w/terrain_contact_points", qos);
-    odomPub_ = node_->create_publisher<Odometry>("/b2w/controller_odometry", qos);
+    contactPub_ = node_->create_publisher<Contacts>("/contact_probabilities", qos);
+    terrainPub_ = node_->create_publisher<PoseArray>("/terrain/contact_points", qos);
+    standardOdomPub_ = node_->create_publisher<Odometry>("/state/odometry", rclcpp::QoS(10));
     if (actuate_) torqueSub_ = node_->create_subscription<JointState>(
-        "/b2w/wbc_torque", qos, [this](const JointState& msg) {
+        "/joint_command", qos, [this](const JointState& msg) {
           if (msg.name.size() != names_.size() || msg.effort.size() != names_.size() ||
               !std::equal(names_.begin(), names_.end(), msg.name.begin()) ||
               msg.header.stamp.sec < 0 || msg.header.stamp.nanosec >= 1000000000) {
@@ -219,7 +219,7 @@ class B2WActuatorSystem final : public sim::System, public sim::ISystemConfigure
     odom.twist.twist.angular.z = angular->Z();
 
     Contacts contact;
-    contact.header = odom.header;
+    contact.header.stamp = odom.header.stamp;
     contact.leg_names = {"right_front", "left_front", "right_rear", "left_rear"};
     PoseArray terrain;
     terrain.header = odom.header;
@@ -249,7 +249,17 @@ class B2WActuatorSystem final : public sim::System, public sim::ISystemConfigure
     }
 
     lastPublish_ = stamp;
-    odomPub_->publish(odom);
+    // ROS odometry expresses twist in the body child frame.
+    Odometry standardOdom = odom;
+    const auto linearBody = pose.Rot().RotateVectorReverse(*linear);
+    const auto angularBody = pose.Rot().RotateVectorReverse(*angular);
+    standardOdom.twist.twist.linear.x = linearBody.X();
+    standardOdom.twist.twist.linear.y = linearBody.Y();
+    standardOdom.twist.twist.linear.z = linearBody.Z();
+    standardOdom.twist.twist.angular.x = angularBody.X();
+    standardOdom.twist.twist.angular.y = angularBody.Y();
+    standardOdom.twist.twist.angular.z = angularBody.Z();
+    standardOdomPub_->publish(standardOdom);
     contactPub_->publish(contact);
     terrainPub_->publish(terrain);
     if (actuate_) jointPub_->publish(joint);
@@ -283,7 +293,7 @@ class B2WActuatorSystem final : public sim::System, public sim::ISystemConfigure
   std::unique_ptr<rclcpp::executors::SingleThreadedExecutor> executor_;
   std::thread thread_;
   rclcpp::Publisher<JointState>::SharedPtr jointPub_;
-  rclcpp::Publisher<Odometry>::SharedPtr odomPub_;
+  rclcpp::Publisher<Odometry>::SharedPtr standardOdomPub_;
   rclcpp::Publisher<Contacts>::SharedPtr contactPub_;
   rclcpp::Publisher<PoseArray>::SharedPtr terrainPub_;
   rclcpp::Subscription<JointState>::SharedPtr torqueSub_;

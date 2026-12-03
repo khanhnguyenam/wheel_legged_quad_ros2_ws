@@ -13,7 +13,7 @@ wheel_legged_core:
     terrain.hold_s: 0.06
     # Flat-world profile: reject near-vertical fits while the robot is tumbling.
     terrain.minimum_up_alignment: 0.996194698
-    joint_state_topic: /b2w/observer_joint_states
+    joint_state_topic: /observer_joint_states
     observer_interval_mean_effort: true
     use_b2w_tread_forces: true
     # Tread dimensions from the four transformed collision meshes (FR, FL, RR, RL).

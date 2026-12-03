@@ -35,21 +35,23 @@ def launch_simulation(context, package_share):
                  for name in ("leg_kp", "leg_kd", "wheel_kp", "wheel_kd")]
         if any(not math.isfinite(value) or value < 0.0 for value in gains):
             raise ValueError("Joint hold gains must be finite and non-negative")
-        if gains != [1800.0, 80.0, 35.0, 2.0]:
-            config = yaml.safe_load(controller_config.read_text())
-            parameters = config["joint_command_controller"]["ros__parameters"]
-            parameters["hold_kp"] = [gains[0], gains[0], gains[0], gains[2]] * 4
-            parameters["hold_kd"] = [gains[1], gains[1], gains[1], gains[3]] * 4
-            # Keep an unlinked temporary file open for the Gazebo process to read.
-            # The OS closes it even if launch is terminated unexpectedly.
-            config_file = tempfile.TemporaryFile(mode="w+")
-            yaml.safe_dump(config, config_file)
-            config_file.flush()
-            controller_config = Path(f"/proc/{os.getpid()}/fd/{config_file.fileno()}")
-            def remove_config(_context):
-                config_file.close()
-                return []
-            environment.append(RegisterEventHandler(OnShutdown(on_shutdown=[OpaqueFunction(function=remove_config)])))
+        config = yaml.safe_load(controller_config.read_text())
+        parameters = config["joint_command_controller"]["ros__parameters"]
+        parameters["hold_kp"] = [gains[0], gains[0], gains[0], gains[2]] * 4
+        parameters["hold_kd"] = [gains[1], gains[1], gains[1], gains[3]] * 4
+        parameters["wbc_config"] = LaunchConfiguration("locomotion_config").perform(context)
+        parameters["wbc_gait"] = LaunchConfiguration("gait").perform(context)
+        parameters["wbc_hybrid"] = LaunchConfiguration("hybrid").perform(context).lower() == "true"
+        parameters["wbc_enabled"] = LaunchConfiguration("wbc").perform(context).lower() == "true"
+        # Keep the configuration available to the controller manager for its lifetime.
+        config_file = tempfile.TemporaryFile(mode="w+")
+        yaml.safe_dump(config, config_file)
+        config_file.flush()
+        controller_config = Path(f"/proc/{os.getpid()}/fd/{config_file.fileno()}")
+        def remove_config(_context):
+            config_file.close()
+            return []
+        environment.append(RegisterEventHandler(OnShutdown(on_shutdown=[OpaqueFunction(function=remove_config)])))
     if actuated or not lidar:
         robot = ElementTree.fromstring(urdf)
         if not lidar:
@@ -106,7 +108,7 @@ def launch_simulation(context, package_share):
     control_startup = []
     if ros2_control:
         spawner = Node(package="controller_manager", executable="spawner",
-                       arguments=["joint_command_controller", "joint_state_broadcaster", "--inactive", "--controller-manager", "/controller_manager",
+                       arguments=["joint_command_controller", "joint_state_broadcaster", "state_joint_broadcaster", "--inactive", "--controller-manager", "/controller_manager",
                                   "--controller-manager-timeout", "120"], output="screen")
         def world_control(request):
             return ExecuteProcess(cmd=["ign", "service", "-s", f"/world/{world_name}/control",
@@ -117,7 +119,7 @@ def launch_simulation(context, package_share):
         unpause = world_control("pause: false")
         activate = ExecuteProcess(cmd=["ros2", "service", "call", "/controller_manager/switch_controller",
             "controller_manager_msgs/srv/SwitchController",
-            "{activate_controllers: [joint_command_controller, joint_state_broadcaster], deactivate_controllers: [], strictness: 2, activate_asap: true, timeout: {sec: 10}}"], output="screen")
+            "{activate_controllers: [joint_command_controller, joint_state_broadcaster, state_joint_broadcaster], deactivate_controllers: [], strictness: 2, activate_asap: true, timeout: {sec: 10}}"], output="screen")
         saw_request = {"value": False}
         saw_success = {"value": False}
         def on_switch_output(event):
@@ -176,6 +178,10 @@ def generate_launch_description():
     return LaunchDescription([
         DeclareLaunchArgument("gui", default_value="true"),
         DeclareLaunchArgument("headless_rendering", default_value="false"),
+        DeclareLaunchArgument("locomotion_config", default_value=str(Path(get_package_share_directory("legged_controllers")) / "config" / "b2w" / "locomotion.yaml")),
+        DeclareLaunchArgument("gait", default_value="wheel_legged_walk"),
+        DeclareLaunchArgument("hybrid", default_value="true"),
+        DeclareLaunchArgument("wbc", default_value="true"),
         DeclareLaunchArgument("actuated", default_value="false", choices=["true", "false"]),
         DeclareLaunchArgument("ros2_control", default_value="false", choices=["true", "false"]),
         DeclareLaunchArgument("lidar", default_value="true", choices=["true", "false"]),

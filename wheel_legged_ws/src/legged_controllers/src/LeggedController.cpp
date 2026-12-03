@@ -30,6 +30,7 @@
 #include <legged_wbc/HierarchicalWbc.h>
 
 #include "legged_controllers/RobotResourceResolver.h"
+#include <legged_interface/JointModelMapping.hpp>
 
 namespace {
 
@@ -160,17 +161,7 @@ controller_interface::CallbackReturn LeggedController::on_configure(const rclcpp
     loadData::loadCppDataType(taskFile, "legged_robot_interface.verbose", verbose);
     setupLeggedInterface(taskFile, urdfFile, referenceFile, verbose);
     const auto& pinocchioModel = leggedInterface_->getPinocchioInterface().getModel();
-    size_t previousJointId = 0;
-    for (const auto& jointName : jointNames_) {
-      if (!pinocchioModel.existJointName(jointName)) {
-        throw std::invalid_argument("Joint '" + jointName + "' is absent from the Pinocchio model");
-      }
-      const auto jointId = pinocchioModel.getJointId(jointName);
-      if (jointId <= previousJointId) {
-        throw std::invalid_argument("joint_names must follow the Pinocchio/URDF joint order");
-      }
-      previousJointId = jointId;
-    }
+    resolveJointIds(pinocchioModel, jointNames_.begin(), jointNames_.end(), true);
     contactNames_ = leggedInterface_->modelSettings().contactNames3DoF;
     if (contactNames_.size() != 4) {
       throw std::runtime_error("The controller requires exactly four 3-DoF contacts");
@@ -197,6 +188,9 @@ controller_interface::CallbackReturn LeggedController::on_configure(const rclcpp
         mapping, transportNode_);
 
     setupStateEstimate(taskFile, verbose);
+    contactPublisher_ = std::make_shared<realtime_tools::RealtimePublisher<legged_interface::msg::ContactProbabilities>>(
+        transportNode_->create_publisher<legged_interface::msg::ContactProbabilities>("/contact_probabilities", rclcpp::SensorDataQoS()));
+    contactPublisher_->msg_.leg_names = {"right_front", "left_front", "right_rear", "left_rear"};
     const auto contactSource = node->get_parameter("contact_source").as_string();
     if (contactSource != "gazebo" && contactSource != "shadow" && contactSource != "ncdm") {
       throw std::invalid_argument("contact_source must be gazebo, shadow or ncdm");
@@ -273,6 +267,7 @@ controller_interface::CallbackReturn LeggedController::on_activate(const rclcpp_
     }
     appliedEffortHandles_.clear();
     lastContactDiagnosticStamp_ = 0;
+    lastContactPublishStamp_ = 0;
     if (pointFootContact_) {
       pointFootContact_->reset();
       for (const auto& joint : jointNames_) {
@@ -393,7 +388,7 @@ controller_interface::return_type LeggedController::update(const rclcpp::Time& t
     }
 
     for (size_t i = 0; i < hybridJointHandles_.size(); ++i) {
-      hybridJointHandles_[i].setCommand(positionDesired(i), velocityDesired(i), 0.0, jointKd_, torque(i));
+      hybridJointHandles_[i].setCommand(JointCommand{positionDesired(i), velocityDesired(i), 0.0, jointKd_, torque(i)});
     }
 
     robotVisualizer_->update(currentObservation_, mpcMrtInterface_->getPolicy(), mpcMrtInterface_->getCommand());
@@ -470,7 +465,17 @@ void LeggedController::updateStateEstimation(const rclcpp::Time& time, const rcl
       }
     }
   }
-  stateEstimate_->updateContact(contacts);
+  const auto canonicalContacts = wql::contactsFromOcs2(contacts);
+  const auto contactStamp = time.nanoseconds();
+  if ((contactStamp < lastContactPublishStamp_ || contactStamp - lastContactPublishStamp_ >= 20000000) &&
+      contactPublisher_->trylock()) {
+    auto& msg = contactPublisher_->msg_;
+    msg.header.stamp = time;
+    for (std::size_t i = 0; i < canonicalContacts.size(); ++i) msg.probability[i] = canonicalContacts[i] ? 1.0 : 0.0;
+    contactPublisher_->unlockAndPublish();
+    lastContactPublishStamp_ = contactStamp;
+  }
+  stateEstimate_->updateCanonicalContact(canonicalContacts);
   stateEstimate_->updateImu(orientation, angularVelocity, linearAcceleration, orientationCovariance,
                             angularVelocityCovariance, linearAccelerationCovariance);
   measuredRbdState_ = stateEstimate_->update(time, period);
@@ -569,7 +574,7 @@ void LeggedController::setSafeCommand() {
     return;
   }
   for (size_t i = 0; i < hybridJointHandles_.size(); ++i) {
-    hybridJointHandles_[i].setCommand(jointPositionHandles_[i]->get_value(), 0.0, 0.0, jointKd_, 0.0);
+    hybridJointHandles_[i].setCommand(JointCommand{jointPositionHandles_[i]->get_value(), 0.0, 0.0, jointKd_, 0.0});
   }
 }
 
@@ -609,6 +614,7 @@ controller_interface::CallbackReturn LeggedController::on_cleanup(const rclcpp_l
   selfCollisionVisualization_.reset();
   observationPublisher_.reset();
   contactDiagnostics_.reset();
+  contactPublisher_.reset();
   pointFootContact_.reset();
   stateEstimate_.reset();
   wbc_.reset();

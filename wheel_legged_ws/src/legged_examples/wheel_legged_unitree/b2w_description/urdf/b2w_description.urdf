@@ -578,7 +578,7 @@
       <update_rate>100</update_rate>
       <contact>
         <collision>FL_foot_collision</collision>
-        <topic>/b2w/FL/contacts</topic>
+        <topic>/contacts/FL</topic>
       </contact>
     </sensor>
   </gazebo>
@@ -589,7 +589,7 @@
       <update_rate>100</update_rate>
       <contact>
         <collision>FR_foot_collision</collision>
-        <topic>/b2w/FR/contacts</topic>
+        <topic>/contacts/FR</topic>
       </contact>
     </sensor>
   </gazebo>
@@ -600,7 +600,7 @@
       <update_rate>100</update_rate>
       <contact>
         <collision>RL_foot_collision</collision>
-        <topic>/b2w/RL/contacts</topic>
+        <topic>/contacts/RL</topic>
       </contact>
     </sensor>
   </gazebo>
@@ -611,7 +611,7 @@
       <update_rate>100</update_rate>
       <contact>
         <collision>RR_foot_collision</collision>
-        <topic>/b2w/RR/contacts</topic>
+        <topic>/contacts/RR</topic>
       </contact>
     </sensor>
   </gazebo>

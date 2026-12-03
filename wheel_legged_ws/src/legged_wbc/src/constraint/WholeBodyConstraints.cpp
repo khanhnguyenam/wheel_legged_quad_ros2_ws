@@ -1,5 +1,6 @@
 #include "legged_wbc/constraint/WholeBodyConstraints.hpp"
 #include "legged_wbc/constraint/JointMotionConstraint.hpp"
+#include <legged_common/TorqueBounds.hpp>
 
 #include "legged_interface/constraint/FrictionCone.hpp"
 #include <utility>
@@ -33,10 +34,8 @@ WholeBodyConstraints buildWholeBodyConstraints(
     VectorX bias = model.S_actuated * model.h;
     hard.Aineq = MatrixX::Zero(2 * nj + 5 * nc, n);
     hard.bineq = VectorX::Zero(2 * nj + 5 * nc);
-    hard.Aineq.topRows(nj) = torque_map;
-    hard.Aineq.middleRows(nj, nj) = -torque_map;
-    hard.bineq.head(nj) = parameters.torque_limits_nm - bias;
-    hard.bineq.segment(nj, nj) = parameters.torque_limits_nm + bias;
+    legged::writeTorqueBounds(torque_map, bias, parameters.torque_limits_nm,
+                              hard.Aineq.topRows(2 * nj), hard.bineq.head(2 * nj));
 
     for (std::size_t i = 0; i < kLegCount; ++i) {
         const auto contact = columns[i];

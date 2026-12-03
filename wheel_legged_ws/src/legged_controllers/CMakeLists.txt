@@ -13,6 +13,8 @@ find_package(Boost REQUIRED COMPONENTS filesystem log log_setup system)
 find_package(angles REQUIRED)
 find_package(controller_interface REQUIRED)
 find_package(geometry_msgs REQUIRED)
+find_package(nav_msgs REQUIRED)
+find_package(rcl_interfaces REQUIRED)
 find_package(std_msgs REQUIRED)
 find_package(hardware_interface REQUIRED)
 find_package(pluginlib REQUIRED)
@@ -37,7 +39,10 @@ find_package(ocs2_robotic_tools REQUIRED)
 find_package(ocs2_sqp REQUIRED)
 find_package(ocs2_self_collision_visualization REQUIRED)
 
-add_library(${PROJECT_NAME} SHARED src/LeggedController.cpp src/JointCommandController.cpp)
+add_library(${PROJECT_NAME} SHARED src/LeggedController.cpp src/JointCommandController.cpp
+  src/WheelLeggedController.cpp src/gait/HybridLocomotion.cpp)
+target_compile_features(${PROJECT_NAME} PRIVATE cxx_std_20)
+target_compile_definitions(${PROJECT_NAME} PRIVATE LEGGED_WBC_COMPONENT)
 target_include_directories(${PROJECT_NAME} PUBLIC
   $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
   $<INSTALL_INTERFACE:include>
@@ -53,12 +58,18 @@ ament_target_dependencies(${PROJECT_NAME}
   angles
   controller_interface
   hardware_interface
+  legged_interface
+  legged_estimation
+  legged_wbc
   std_msgs
   pluginlib
   rclcpp
   rclcpp_lifecycle
   realtime_tools
   sensor_msgs
+  geometry_msgs
+  nav_msgs
+  rcl_interfaces
   ocs2_centroidal_model
   ocs2_legged_robot
   ocs2_legged_robot_ros
@@ -98,6 +109,7 @@ target_include_directories(legged_target_trajectories_publisher PRIVATE include)
 ament_target_dependencies(legged_target_trajectories_publisher
   ament_index_cpp
   geometry_msgs
+  legged_common
   rclcpp
   tf2
   tf2_geometry_msgs

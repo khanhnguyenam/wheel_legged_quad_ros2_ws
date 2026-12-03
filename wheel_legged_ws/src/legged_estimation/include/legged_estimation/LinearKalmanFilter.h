@@ -31,6 +31,7 @@ class KalmanFilterEstimate : public StateEstimateBase {
   void callback(const nav_msgs::msg::Odometry::SharedPtr msg);
 
   nav_msgs::msg::Odometry getOdomMsg();
+  void publishKalmanOdometry(const nav_msgs::msg::Odometry& legacy);
 
   vector_t feetHeights_;
 

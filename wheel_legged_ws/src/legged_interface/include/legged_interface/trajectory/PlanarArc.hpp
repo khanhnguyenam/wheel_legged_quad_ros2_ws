@@ -1,16 +1,11 @@
 #pragma once
 
 #include "legged_interface/trajectory/QuinticSpline.hpp"
+#include <legged_common/PlanarCommand.hpp>
 
 #include <optional>
 
 namespace wql {
-
-struct PlanarCommand {
-    double forward_mps{};
-    double yaw_rad_s{};
-    double lateral_mps{};
-};
 
 struct HeadingSample {
     double angle_rad{};

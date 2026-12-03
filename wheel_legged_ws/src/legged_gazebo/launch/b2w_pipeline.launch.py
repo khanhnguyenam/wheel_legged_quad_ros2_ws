@@ -6,7 +6,7 @@ from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription
 from launch.conditions import IfCondition
 from launch.launch_description_sources import PythonLaunchDescriptionSource
-from launch.substitutions import LaunchConfiguration
+from launch.substitutions import LaunchConfiguration, PythonExpression
 from launch_ros.actions import Node
 from launch_ros.parameter_descriptions import ParameterValue
 
@@ -22,7 +22,8 @@ def generate_launch_description():
         "leg_kp": "1800.0", "leg_kd": "80.0", "wheel_kp": "35.0", "wheel_kd": "2.0",
     }
     simulator_arguments = ("gui", "lidar", "headless_rendering", "world", "circular_tires",
-                           "leg_kp", "leg_kd", "wheel_kp", "wheel_kd", "ros2_control")
+                           "leg_kp", "leg_kd", "wheel_kp", "wheel_kd", "ros2_control",
+                           "wbc", "hybrid", "gait", "locomotion_config")
     return LaunchDescription([
         *[DeclareLaunchArgument(name, default_value=value) for name, value in defaults.items()],
         IncludeLaunchDescription(
@@ -37,7 +38,8 @@ def generate_launch_description():
                 "hybrid": ParameterValue(LaunchConfiguration("hybrid"), value_type=bool),
                 "gait": LaunchConfiguration("gait"),
             }],
-            condition=IfCondition(LaunchConfiguration("wbc")),
+            condition=IfCondition(PythonExpression(["'", LaunchConfiguration("wbc"), "' == 'true' and '",
+                                                    LaunchConfiguration("ros2_control"), "' == 'false'"])),
             output="screen",
         ),
     ])

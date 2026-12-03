@@ -2,6 +2,7 @@
 #pragma once
 
 #include <pinocchio/fwd.hpp>  // Pinocchio must precede Boost headers.
+#include <legged_common/LegOrder.hpp>
 
 #include <rclcpp/duration.hpp>
 #include <rclcpp/time.hpp>
@@ -28,6 +29,9 @@ class StateEstimateBase {
                     CentroidalModelInfo info, const PinocchioEndEffectorKinematics& eeKinematics);
   virtual void updateJointStates(const vector_t& jointPos, const vector_t& jointVel);
   virtual void updateContact(contact_flag_t contactFlag) { contactFlag_ = contactFlag; }
+  void updateCanonicalContact(const std::array<bool, 4>& contacts) {
+    updateContact(wql::contactsToOcs2(contacts));
+  }
   virtual void updateImu(const Eigen::Quaternion<scalar_t>& quat, const vector3_t& angularVelLocal, const vector3_t& linearAccelLocal,
                          const matrix3_t& orientationCovariance, const matrix3_t& angularVelCovariance,
                          const matrix3_t& linearAccelCovariance);
@@ -40,7 +44,9 @@ class StateEstimateBase {
  protected:
   void updateAngular(const vector3_t& zyx, const vector_t& angularVel);
   void updateLinear(const vector_t& pos, const vector_t& linearVel);
-  void publishMsgs(const nav_msgs::msg::Odometry& odom);
+  // Both odometry topics use ROS child-frame twist.
+  void publishMsgs(const nav_msgs::msg::Odometry& odom,
+                   const nav_msgs::msg::Odometry* canonical = nullptr);
 
   rclcpp_lifecycle::LifecycleNode::SharedPtr node_;
 
@@ -56,6 +62,7 @@ class StateEstimateBase {
   matrix3_t orientationCovariance_, angularVelCovariance_, linearAccelCovariance_;
 
   std::shared_ptr<realtime_tools::RealtimePublisher<nav_msgs::msg::Odometry>> odomPub_;
+  std::shared_ptr<realtime_tools::RealtimePublisher<nav_msgs::msg::Odometry>> canonicalOdomPub_;
   std::shared_ptr<realtime_tools::RealtimePublisher<geometry_msgs::msg::PoseWithCovarianceStamped>> posePub_;
   rclcpp::Time lastPub_{0, 0, RCL_ROS_TIME};
 };

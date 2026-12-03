@@ -1,7 +1,8 @@
 #include "legged_controllers/gait/HybridLocomotion.hpp"
+#include "legged_controllers/JointStateSnapshot.h"
 #include "legged_interface/PinocchioRobotModel.hpp"
 #include "legged_interface/msg/wbc_output.hpp"
-#include "legged_interface/msg/wheel_contact_probabilities.hpp"
+#include "legged_interface/msg/contact_probabilities.hpp"
 #include "legged_wbc/WholeBodyController.hpp"
 #include <legged_estimation/GroundTruthOdometry.h>
 
@@ -15,6 +16,7 @@
 #include <rclcpp/rclcpp.hpp>
 #include <sensor_msgs/msg/joint_state.hpp>
 
+#include <functional>
 #include <algorithm>
 #include <array>
 #include <chrono>
@@ -26,11 +28,10 @@ namespace {
 using namespace wql;
 using Joint = sensor_msgs::msg::JointState;
 using Odom = nav_msgs::msg::Odometry;
-using Contact = legged_interface::msg::WheelContactProbabilities;
+using Contact = legged_interface::msg::ContactProbabilities;
 using Output = legged_interface::msg::WbcOutput;
 using Clock = std::chrono::steady_clock;
 
-constexpr std::array<const char*, 4> kLegs{"right_front","left_front","right_rear","left_rear"};
 
 std::int64_t ns(const builtin_interfaces::msg::Time& t)
 {
@@ -49,7 +50,11 @@ geometry_msgs::msg::Vector3 rosVector(const Vector3& v)
 
 class WheelLeggedController final : public rclcpp::Node {
 public:
-    WheelLeggedController() : Node("b2w_ground_truth_wbc")
+    explicit WheelLeggedController(const rclcpp::NodeOptions& options,
+                                   std::function<void(const Joint&)> command_sink,
+                                   std::shared_ptr<legged::JointStateSnapshot> joint_snapshot)
+        : Node("wheel_legged_wbc", options), joint_snapshot_(std::move(joint_snapshot)),
+          command_sink_(std::move(command_sink))
     {
         rcl_interfaces::msg::ParameterDescriptor startup_only;
         startup_only.read_only = true;
@@ -180,39 +185,48 @@ public:
                 return result;
             });
         const auto qos = rclcpp::SensorDataQoS();
-        joints_sub_ = create_subscription<Joint>("/joint_states", qos, [this](Joint::SharedPtr msg) {
-            joints_ = std::move(msg);
-        });
-        ground_truth_ = std::make_unique<legged::GroundTruthOdometry>(*this, "/b2w/controller_odometry", qos);
-        contact_sub_ = create_subscription<Contact>("/wheel_contact_probabilities", qos,
+        if (joint_snapshot_) {
+            joints_ = std::make_shared<Joint>();
+            joints_->name = joint_snapshot_->names();
+            joints_->position.resize(joint_names_.size());
+            joints_->velocity.resize(joint_names_.size());
+        } else {
+            joints_sub_ = create_subscription<Joint>("/joint_states", qos, [this](Joint::SharedPtr msg) {
+                joints_ = std::move(msg);
+            });
+        }
+        ground_truth_ = std::make_unique<legged::GroundTruthOdometry>(
+            *this, "/state/odometry", qos, legged::GroundTruthTwistConvention::BodyVelocity);
+        contact_sub_ = create_subscription<Contact>("/contact_probabilities", qos,
             [this](Contact::SharedPtr msg) { contacts_ = std::move(msg); });
-        terrain_sub_ = create_subscription<geometry_msgs::msg::PoseArray>("/b2w/terrain_contact_points", qos,
+        terrain_sub_ = create_subscription<geometry_msgs::msg::PoseArray>("/terrain/contact_points", qos,
             [this](geometry_msgs::msg::PoseArray::SharedPtr msg) { terrain_contacts_ = std::move(msg); });
         const auto update_reference = [this](const geometry_msgs::msg::Twist& msg) {
             if (!get_parameter("motion_enabled").as_bool()) {
                 return;
             }
-            if (!std::isfinite(msg.linear.x) || !std::isfinite(msg.linear.y) || !std::isfinite(msg.angular.z)) {
+            const PlanarCommand reference{msg.linear.x, msg.angular.z, msg.linear.y};
+            if (!reference.isFinite()) {
                 RCLCPP_WARN_THROTTLE(get_logger(), *get_clock(), 1500, "Ignoring nonfinite velocity command.");
                 return;
             }
             const auto gait = hybrid_ ? parseGait(get_parameter("gait").as_string()) : std::nullopt;
-            const double lateral_limit = gait && std::abs(msg.linear.x) < .012
+            const double lateral_limit = gait && std::abs(reference.forward_mps) < .012
                 && (*gait == GaitPattern::Trot || *gait == GaitPattern::WheelLeggedTrot) ? .20 : .04;
-            reference_velocity_B_ = {std::clamp(msg.linear.x, -forward_input_limit_, forward_input_limit_),
-                                     std::clamp(msg.linear.y, -lateral_limit, lateral_limit), 0.0};
-            reference_yaw_rate_ = std::clamp(msg.angular.z, -yaw_rate_limit_, yaw_rate_limit_);
+            reference_velocity_B_ = {std::clamp(reference.forward_mps, -forward_input_limit_, forward_input_limit_),
+                                     std::clamp(reference.lateral_mps, -lateral_limit, lateral_limit), 0.0};
+            reference_yaw_rate_ = std::clamp(reference.yaw_rad_s, -yaw_rate_limit_, yaw_rate_limit_);
             last_reference_ = Clock::now();
         };
-        reference_sub_ = create_subscription<geometry_msgs::msg::Twist>("/b2w/wbc_reference", 1, update_reference);
+        reference_sub_ = create_subscription<geometry_msgs::msg::Twist>("/wbc/reference", 1, update_reference);
         cmd_vel_sub_ = create_subscription<geometry_msgs::msg::Twist>("/cmd_vel", 1, update_reference);
-        torque_pub_ = create_publisher<Joint>("/b2w/wbc_torque", qos);
-        status_pub_ = create_publisher<Output>("/b2w/wbc_output", qos);
+        if (!command_sink_) torque_pub_ = create_publisher<Joint>("/joint_command", qos);
+        status_pub_ = create_publisher<Output>("/wbc/output", qos);
         timer_ = create_wall_timer(std::chrono::milliseconds(5), [this] { update(); });
     }
 
 private:
-    bool buildState(GeneralizedState& state) const
+    bool buildState(GeneralizedState& state, const legged::GroundTruthSample& sample) const
     {
         if (odom_->header.frame_id != "world"
             || joints_->name.size() != joint_names_.size()
@@ -231,10 +245,8 @@ private:
             state.q_joint(i) = joints_->position[index];
             state.dq_joint(i) = joints_->velocity[index];
         }
-        legged::GroundTruthBaseState base;
-        if (!legged::decodeGroundTruthOdometry(*odom_, legged::GroundTruthTwistConvention::WorldVelocity, base)) {
-            return false;
-        }
+        if (!sample.valid) return false;
+        const auto& base = sample.world;
         state.p_WB = base.positionWorld;
         state.q_WB = base.orientationWorldFromBody;
         state.v_WB = base.linearVelocityWorld;
@@ -244,7 +256,16 @@ private:
 
     void update()
     {
-        odom_ = ground_truth_->latest();
+        if (joint_snapshot_) {
+            legged::JointStateSnapshot::Sample sample;
+            if (!joint_snapshot_->read(sample)) return;
+            joints_->header.stamp = rclcpp::Time(sample.stamp_ns, RCL_ROS_TIME);
+            std::copy(sample.position.begin(), sample.position.end(), joints_->position.begin());
+            std::copy(sample.velocity.begin(), sample.velocity.end(), joints_->velocity.begin());
+        }
+        legged::GroundTruthSample ground_truth;
+        if (!ground_truth_->readWorld(ground_truth)) return;
+        odom_ = ground_truth.raw;
         if (!joints_ || !odom_ || !contacts_) {
             return;
         }
@@ -266,8 +287,9 @@ private:
         output.planned_support = planned_support_;
         const auto contact_stamp = ns(contacts_->header.stamp);
         const bool fresh = contact_stamp >= 0 && std::abs(stamp - contact_stamp) <= 50'000'000;
-        for (std::size_t i = 0; i < kLegs.size(); ++i) {
-            const auto match = std::find(contacts_->leg_names.begin(), contacts_->leg_names.end(), kLegs[i]);
+        for (std::size_t i = 0; i < kLegCount; ++i) {
+            const auto name = toString(static_cast<LegId>(i));
+            const auto match = std::find(contacts_->leg_names.begin(), contacts_->leg_names.end(), name);
             output.observed_support[i] = fresh && match != contacts_->leg_names.end()
                 && contacts_->probability[std::distance(contacts_->leg_names.begin(), match)] >= 0.5;
         }
@@ -295,7 +317,7 @@ private:
         }
 
         GeneralizedState state;
-        if (!buildState(state)) {
+        if (!buildState(state, ground_truth)) {
             output.status_message = "Invalid ground-truth state.";
             status_pub_->publish(output);
             return;
@@ -381,7 +403,8 @@ private:
             command.header.stamp = joints_->header.stamp;
             command.name.assign(joint_names_.begin(), joint_names_.end());
             command.effort.assign(solved.torque.data(), solved.torque.data() + solved.torque.size());
-            torque_pub_->publish(command);
+            if (command_sink_) command_sink_(command);
+            else torque_pub_->publish(command);
         }
         status_pub_->publish(output);
     }
@@ -671,6 +694,7 @@ private:
     std::array<double, kLegCount> wheel_radius_{};
     std::array<double, kLegCount> tread_offset_{};
     SupportMask planned_support_{true, true, true, true};
+    std::shared_ptr<legged::JointStateSnapshot> joint_snapshot_;
     Joint::SharedPtr joints_;
     Odom::SharedPtr odom_;
     Contact::SharedPtr contacts_;
@@ -683,6 +707,7 @@ private:
     geometry_msgs::msg::PoseArray::SharedPtr terrain_contacts_;
     Plane terrain_plane_;
     std::int64_t terrain_stamp_{-1};
+    std::function<void(const Joint&)> command_sink_;
     rclcpp::Publisher<Joint>::SharedPtr torque_pub_;
     rclcpp::Publisher<Output>::SharedPtr status_pub_;
     rclcpp::TimerBase::SharedPtr timer_;
@@ -706,10 +731,21 @@ private:
 };
 }  // namespace
 
+namespace legged {
+rclcpp::Node::SharedPtr makeWheelLeggedWbcNode(const rclcpp::NodeOptions& options,
+                                               std::function<void(const sensor_msgs::msg::JointState&)> sink,
+                                               std::shared_ptr<JointStateSnapshot> snapshot)
+{
+    return std::make_shared<WheelLeggedController>(options, std::move(sink), std::move(snapshot));
+}
+}  // namespace legged
+
+#ifndef LEGGED_WBC_COMPONENT
 int main(int argc, char** argv)
 {
     rclcpp::init(argc, argv);
-    rclcpp::spin(std::make_shared<WheelLeggedController>());
+    rclcpp::spin(legged::makeWheelLeggedWbcNode(rclcpp::NodeOptions{}, {}, {}));
     rclcpp::shutdown();
     return 0;
 }
+#endif

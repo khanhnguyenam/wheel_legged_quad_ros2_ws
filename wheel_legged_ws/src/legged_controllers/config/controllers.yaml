@@ -4,6 +4,8 @@ controller_manager:
     update_rate: 500
     joint_state_broadcaster:
       type: joint_state_broadcaster/JointStateBroadcaster
+    state_joint_broadcaster:
+      type: joint_state_broadcaster/JointStateBroadcaster
     legged_controller:
       type: legged/LeggedController
     legged_cheater_controller:
@@ -20,3 +22,7 @@ legged_cheater_controller:
     robot_type: a1
     imu_name: base_imu
     joint_kd: 3.0
+
+state_joint_broadcaster:
+  ros__parameters:
+    use_local_topics: true

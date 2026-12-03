@@ -208,12 +208,12 @@ GUI ramp. Run only one velocity-command publisher at a time.
 ## Topics and contact evaluation
 
 B2W publishes `/joint_states`, `/imu/data`, `/pointcloud`,
-`/wheel_contact_probabilities`, `/b2w/controller_odometry` and
-`/b2w/wbc_output`. For example:
+`/contact_probabilities`, `/state/odometry` and
+`/wbc/output`. For example:
 
 ```bash
 ros2 topic list
-ros2 topic echo /b2w/wbc_output
+ros2 topic echo /wbc/output
 ros2 topic hz /joint_states
 ```
 
